@@ -1070,6 +1070,18 @@ kbd {
   .chase {
     bottom: 14px;
   }
+  .zone-banner {
+    top: 16%;
+  }
+  .zone-name {
+    font-size: 1.5rem;
+  }
+  .zone-sub {
+    font-size: 0.8rem;
+  }
+  .decision {
+    top: 14%;
+  }
 }
 
 /* ─── animations ──────────────────────────────────────── */

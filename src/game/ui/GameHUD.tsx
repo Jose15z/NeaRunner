@@ -36,7 +36,7 @@ export function GameHUD() {
       </div>
 
       {/* chase meter: how close La Cobradora is */}
-      <div className={`chase ${hud.danger > 0.65 ? 'chase-danger' : ''}`}>
+      <div className={`chase ${hud.danger > 0.72 ? 'chase-danger' : ''}`}>
         <span className="chase-icon">👠</span>
         <div className="chase-track">
           <div className="chase-fill" style={{ width: `${Math.round(gap * 100)}%` }} />
@@ -44,7 +44,7 @@ export function GameHUD() {
             🏃
           </div>
         </div>
-        <span className="chase-label">{hud.danger > 0.65 ? '¡LO VA A COGER!' : hud.danger > 0.4 ? 'Lo alcanza…' : 'Ventaja'}</span>
+        <span className="chase-label">{hud.danger > 0.72 ? '¡LO VA A COGER!' : hud.danger > 0.52 ? 'Lo alcanza…' : 'Ventaja'}</span>
       </div>
 
       <div className="powers">
