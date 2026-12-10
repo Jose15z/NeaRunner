@@ -1,0 +1,73 @@
+import { useGame } from '../core/GameState';
+import { Button } from '../../components/Button';
+import { AudioManager } from '../audio/AudioManager';
+import { characterById } from '../data/characters';
+import { activeMissions } from '../systems/MissionSystem';
+
+export function MainMenu() {
+  const save = useGame((s) => s.save);
+  const startGame = useGame((s) => s.startGame);
+  const openModal = useGame((s) => s.openModal);
+  const char = characterById(save.selectedCharacter);
+  const missions = activeMissions(save);
+
+  return (
+    <div className="menu" data-ui>
+      <div className="menu-top">
+        <div className="pill">🪙 {save.coins.toLocaleString('es-CO')}</div>
+        <div className="pill">🏆 {save.bestScore.toLocaleString('es-CO')}</div>
+        <div className="pill">✖{save.multiplierLevel}</div>
+      </div>
+
+      <div className="menu-title">
+        <div className="logo">
+          <span className="logo-nea">NEA</span>
+          <span className="logo-runner">RUNNER</span>
+        </div>
+        <div className="logo-sub">La cuota pendiente</div>
+        <div className="slogan">"Corra, nea, que llegó la cuota"</div>
+      </div>
+
+      <div className="menu-char">
+        <div className="char-name">{char.name}</div>
+        <div className="char-tag">{char.tagline}</div>
+      </div>
+
+      <div className="menu-actions">
+        <Button
+          variant="primary"
+          className="btn-play"
+          onClick={() => {
+            AudioManager.init();
+            startGame();
+          }}
+        >
+          ¡JUGAR!
+        </Button>
+        <div className="menu-grid">
+          <Button icon="🧍" onClick={() => openModal('characters')}>
+            Personajes
+          </Button>
+          <Button icon="🛒" onClick={() => openModal('shop')}>
+            Tienda
+          </Button>
+          <Button icon="🎯" onClick={() => openModal('missions')}>
+            Misiones
+          </Button>
+          <Button icon="⚙️" onClick={() => openModal('settings')}>
+            Ajustes
+          </Button>
+        </div>
+      </div>
+
+      <div className="menu-missions">
+        {missions.map((m) => (
+          <div key={m.def.id} className={`mini-mission ${m.done ? 'done' : ''}`}>
+            {m.done ? '✅' : '🎯'} {m.def.text}
+          </div>
+        ))}
+      </div>
+      <div className="menu-hint">Teclado: ← → cambiar carril/ruta · ↑ saltar · ↓ deslizarse · E pitazo · ESC pausa · Móvil: deslice</div>
+    </div>
+  );
+}

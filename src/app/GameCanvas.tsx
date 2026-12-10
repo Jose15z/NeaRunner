@@ -1,0 +1,47 @@
+import { Canvas } from '@react-three/fiber';
+import * as THREE from 'three';
+import { useGame } from '../game/core/GameState';
+import { GameLoop } from '../game/core/GameLoop';
+import { World } from '../game/world/World';
+import { EnvironmentManager } from '../game/world/EnvironmentManager';
+import { Player } from '../game/player/Player';
+import { Pursuer } from '../game/enemies/Pursuer';
+import { FollowCamera } from '../game/camera/FollowCamera';
+import { Particles } from '../game/effects/Particles';
+
+/** The 3D scene. Quality setting controls pixel ratio, antialiasing and shadows. */
+export function GameCanvas() {
+  const quality = useGame((s) => s.save.settings.quality);
+  const setWebglError = useGame((s) => s.setWebglError);
+  const dpr: [number, number] = quality === 'low' ? [0.6, 0.9] : quality === 'medium' ? [0.9, 1.4] : [1, 2];
+
+  return (
+    <Canvas
+      key={quality}
+      className="game-canvas"
+      dpr={dpr}
+      shadows={quality !== 'low' ? { type: THREE.PCFSoftShadowMap } : false}
+      gl={{ antialias: quality !== 'low', powerPreference: 'high-performance', stencil: false }}
+      camera={{ fov: 62, near: 0.1, far: 1100, position: [0, 4, 8] }}
+      onCreated={({ gl }) => {
+        gl.toneMapping = THREE.ACESFilmicToneMapping;
+        gl.toneMappingExposure = 1.05;
+        const canvas = gl.domElement;
+        canvas.addEventListener('webglcontextlost', (e) => {
+          e.preventDefault();
+          setWebglError('Se perdió el contexto gráfico (WebGL). Recargue la página o baje la calidad gráfica.');
+          useGame.getState().pause();
+        });
+        canvas.addEventListener('webglcontextrestored', () => setWebglError(null));
+      }}
+    >
+      <GameLoop />
+      <EnvironmentManager />
+      <World />
+      <Player />
+      <Pursuer />
+      <Particles />
+      <FollowCamera />
+    </Canvas>
+  );
+}

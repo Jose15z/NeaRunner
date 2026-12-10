@@ -1,0 +1,87 @@
+import { useGame } from '../core/GameState';
+import { Button } from '../../components/Button';
+
+export function PauseMenu() {
+  const resume = useGame((s) => s.resume);
+  const restart = useGame((s) => s.restart);
+  const goMenu = useGame((s) => s.goMenu);
+  const openModal = useGame((s) => s.openModal);
+  return (
+    <div className="overlay" data-ui>
+      <div className="panel">
+        <h1 className="panel-title">PAUSA</h1>
+        <p className="panel-sub">La Cobradora también se tomó un tintico…</p>
+        <div className="panel-actions">
+          <Button variant="primary" onClick={resume}>
+            Continuar
+          </Button>
+          <Button onClick={restart}>Reiniciar</Button>
+          <Button onClick={() => openModal('controls')}>Controles</Button>
+          <Button onClick={() => openModal('settings')}>Ajustes</Button>
+          <Button variant="ghost" onClick={goMenu}>
+            Menú principal
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ControlsHelp() {
+  return (
+    <div className="controls-help">
+      <table>
+        <tbody>
+          <tr>
+            <td>Cambiar carril</td>
+            <td>
+              <kbd>A</kbd>/<kbd>←</kbd> · <kbd>D</kbd>/<kbd>→</kbd>
+            </td>
+            <td>Deslizar ← →</td>
+          </tr>
+          <tr>
+            <td>Escoger ruta (cruces)</td>
+            <td>
+              <kbd>←</kbd> <kbd>→</kbd> durante «¡ESCOJA RUTA!»
+            </td>
+            <td>Deslizar ← →</td>
+          </tr>
+          <tr>
+            <td>Saltar</td>
+            <td>
+              <kbd>W</kbd>/<kbd>↑</kbd>/<kbd>Espacio</kbd>
+            </td>
+            <td>Deslizar ↑</td>
+          </tr>
+          <tr>
+            <td>Deslizarse (en el aire: caída rápida)</td>
+            <td>
+              <kbd>S</kbd>/<kbd>↓</kbd>
+            </td>
+            <td>Deslizar ↓</td>
+          </tr>
+          <tr>
+            <td>Pitazo de buseta</td>
+            <td>
+              <kbd>E</kbd>
+            </td>
+            <td>Botón 📯</td>
+          </tr>
+          <tr>
+            <td>Pausa</td>
+            <td>
+              <kbd>ESC</kbd>
+            </td>
+            <td>Botón ❚❚</td>
+          </tr>
+        </tbody>
+      </table>
+      <ul className="tips">
+        <li>Cada choque acerca a La Cobradora. Dos choques seguidos… y lo coge.</li>
+        <li>Si corre limpio, ella se va quedando atrás y el multiplicador sube.</li>
+        <li>En los cruces en T hay que voltear: el muro no perdona.</li>
+        <li>Súbase a las busetas y trenes por las rampas amarillas.</li>
+      </ul>
+    </div>
+  );
+}

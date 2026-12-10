@@ -1,0 +1,73 @@
+import { useGame } from '../core/GameState';
+import { Button } from '../../components/Button';
+
+const NEA_EXCUSES = [
+  'El Nea: "¡Pero es que no me han pagado la quincena!"',
+  'El Nea: "Mor, yo se la consigno mañana, se lo juro por mi cucha."',
+  'El Nea: "¿Y si le pago en empanadas?"',
+  'El Nea: "Es que el Metro venía lleno…"',
+];
+
+export function GameOver() {
+  const result = useGame((s) => s.result);
+  const save = useGame((s) => s.save);
+  const restart = useGame((s) => s.restart);
+  const goMenu = useGame((s) => s.goMenu);
+  if (!result) return null;
+  const s = result.stats;
+  const excuse = NEA_EXCUSES[(s.coins + Math.floor(s.distance)) % NEA_EXCUSES.length];
+  return (
+    <div className="overlay overlay-gameover" data-ui>
+      <div className="panel panel-gameover">
+        <div className="caught-stamp">¡LO COGIERON!</div>
+        <p className="caught-quote">La Cobradora: "{result.quote}"</p>
+        <p className="caught-excuse">{excuse}</p>
+        {result.newBest && <div className="new-best">🏆 ¡NUEVO RÉCORD!</div>}
+        <div className="stats-grid">
+          <div>
+            <small>Puntaje</small>
+            <strong>{s.score.toLocaleString('es-CO')}</strong>
+          </div>
+          <div>
+            <small>Distancia</small>
+            <strong>{Math.floor(s.distance).toLocaleString('es-CO')} m</strong>
+          </div>
+          <div>
+            <small>Monedas</small>
+            <strong>🪙 {s.coins}</strong>
+          </div>
+          <div>
+            <small>Récord</small>
+            <strong>{save.bestScore.toLocaleString('es-CO')}</strong>
+          </div>
+          <div>
+            <small>Esquivados</small>
+            <strong>{s.dodged}</strong>
+          </div>
+          <div>
+            <small>Desvíos</small>
+            <strong>{s.turns}</strong>
+          </div>
+        </div>
+        {result.missions.completed.length > 0 && (
+          <div className="missions-done">
+            {result.missions.completed.map((m) => (
+              <div key={m.id}>
+                ✅ {m.text} <span>+{m.reward} 🪙</span>
+              </div>
+            ))}
+            {result.missions.levelUp && <div className="level-up">⬆ ¡Multiplicador permanente ×{save.multiplierLevel}!</div>}
+          </div>
+        )}
+        <div className="panel-actions">
+          <Button variant="primary" onClick={restart}>
+            VOLVER A INTENTAR
+          </Button>
+          <Button variant="ghost" onClick={goMenu}>
+            MENÚ PRINCIPAL
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
