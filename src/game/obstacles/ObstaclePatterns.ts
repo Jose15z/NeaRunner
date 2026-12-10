@@ -69,7 +69,7 @@ export function populateSegment(seg: TrackSegment, safeLaneIn: number, tailGapIn
   }
 
   if (noObstacles) {
-    addCoinLine(seg, safe, 8, L - 6, rng);
+    addCoinLine(seg, safe, seg.startDistance === 0 ? 48 : 8, L - 6, rng);
     seg.safeLaneEnd = safe;
     seg.tailGap = tailGapIn + L;
     maybePickup(seg, rng, safe, L * 0.5, diff);

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { CONFIG } from './GameConfig';
 import { GameEngine, type RunSetup } from './GameEngine';
 import { loadSave, writeSave, detectDefaultQuality, type SaveData, type Settings } from '../systems/SaveSystem';
 import { applyRun, type MissionResult } from '../systems/MissionSystem';
@@ -226,3 +227,6 @@ export const useGame = create<GameStore>((set, get) => ({
   },
   setWebglError: (webglError) => set({ webglError }),
 }));
+
+// Debug handle for development tools (not used by the game itself)
+if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __nea: unknown }).__nea = { engine, useGame, CONFIG };

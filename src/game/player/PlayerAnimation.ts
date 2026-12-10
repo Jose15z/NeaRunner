@@ -300,7 +300,7 @@ function apply(rig: Rig, p: Pose, time: number, params: AnimParams) {
   rig.body.position.y = p.bodyY;
   rig.body.rotation.x = p.bodyX;
   rig.body.rotation.z = p.bodyZ;
-  rig.mouth.scale.y = 0.25 + p.mouth * 2.4 * (params.talking ? 0.7 + 0.3 * Math.sin(time * 30) : 1);
+  rig.mouth.scale.y = (rig.mouth.userData.baseY as number) * (0.25 + p.mouth * 2.4 * (params.talking ? 0.7 + 0.3 * Math.sin(time * 30) : 1));
   const brow = params.angry ? -1 : p.brow;
   rig.browL.rotation.z = -brow * 0.35;
   rig.browR.rotation.z = brow * 0.35;

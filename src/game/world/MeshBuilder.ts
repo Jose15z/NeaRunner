@@ -105,7 +105,7 @@ export function buildStrip(seg: TrackSegment, x0: number, x1: number, y: number,
     uv.push(0, v, 1, v);
     if (i < n) {
       const a = i * 2;
-      idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
   }
   const g = new THREE.BufferGeometry();

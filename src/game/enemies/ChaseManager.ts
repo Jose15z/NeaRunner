@@ -51,7 +51,7 @@ export class ChaseManager {
 
   /** Visual distance in metres between protagonist and pursuer. */
   get visualGap(): number {
-    return 2.2 + this.distance * 0.95;
+    return 2.0 + this.distance * 0.6;
   }
 
   hit(amount: number) {

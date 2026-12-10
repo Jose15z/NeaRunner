@@ -109,6 +109,7 @@ export function buildHumanoid(look: CharacterLook): Rig {
   const browR = part(GEO.box, hairM, headS * 0.34, headS * 0.07, headS * 0.06, headS * 0.36, headS * 0.42, -headS * 0.9);
   head.add(browL, browR);
   const mouth = part(GEO.box, mat(look.lips ?? '#6b2a1f'), headS * 0.42, headS * 0.08, headS * 0.05, 0, -headS * 0.42, -headS * 0.88);
+  mouth.userData.baseY = mouth.scale.y;
   head.add(mouth);
   if (look.mustache) head.add(part(GEO.box, hairM, headS * 0.55, headS * 0.1, headS * 0.08, 0, -headS * 0.28, -headS * 0.94));
 

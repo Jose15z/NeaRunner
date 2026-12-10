@@ -91,7 +91,7 @@ export class GameEngine {
     this.seed = seed;
     this.track = new TrackManager(seed);
     this.seg = this.track.route[0];
-    this.s = 8;
+    this.s = 32;
     this.move.reset();
     this.chase.reset(seed);
     this.powers.reset({}, 1);
