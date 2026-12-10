@@ -61,7 +61,7 @@ export function buildCableRig() {
   m(cabin, GEO.box, '#777', [0.08, 1.2, 0.08], [0, 1.4, 0]);
   m(cabin, GEO.box, '#444', [0.4, 0.25, 0.6], [0, 2.0, 0]);
   g.add(cabin);
-  // cable line, long and straight, ahead and behind
-  m(g, GEO.box, '#111', [0.05, 0.05, 120], [0, 3.4, 0]);
+  // short stretch of cable just around the gondola
+  m(g, GEO.box, '#111', [0.04, 0.04, 14], [0, 3.4, 0]);
   return g;
 }

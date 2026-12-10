@@ -52,17 +52,18 @@ export function FollowCamera() {
       fov = 52;
     } else {
       const flying = e.powers.cableBlend;
-      const back = 7.0 + flying * 4 + (e.onMoto ? 0.8 : 0);
+      const back = 7.0 + flying * 3 + (e.onMoto ? 0.8 : 0);
       e.track.sampleAlong(e.seg, e.s, -back, behind);
       e.track.sampleAlong(e.seg, e.s, 10 + e.speed * 0.15, ahead);
       const lateral = e.move.x * 0.7;
-      const jumpFollow = Math.max(0, e.move.y) * 0.55 + flying * 2.5;
+      // while hanging from the cable the camera rides just below the gondola, looking ahead over the city
+      const jumpFollow = Math.max(0, e.move.y) * (0.55 + flying * 0.45);
       desiredPos.set(
         behind.x + behind.rx * lateral,
-        Math.max(behind.y, p.y - e.move.y) + 3.3 + jumpFollow + flying * 2.5,
+        Math.max(behind.y, p.y - e.move.y) + 3.3 + jumpFollow - flying * 0.9,
         behind.z + behind.rz * lateral,
       );
-      desiredLook.set(ahead.x + ahead.rx * e.move.x * 0.5, ahead.y + 0.9 + jumpFollow * 0.8, ahead.z + ahead.rz * e.move.x * 0.5);
+      desiredLook.set(ahead.x + ahead.rx * e.move.x * 0.5, ahead.y + 0.9 + jumpFollow * (0.8 + flying * 0.2) - flying * 1.5, ahead.z + ahead.rz * e.move.x * 0.5);
       fov = 62 + Math.max(0, e.speed - 14) * 0.45 + flying * 8 + (e.onMoto ? 3 : 0);
     }
 
