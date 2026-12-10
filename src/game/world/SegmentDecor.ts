@@ -1,0 +1,431 @@
+import * as THREE from 'three';
+import { CONFIG } from '../core/GameConfig';
+import { Random } from '../core/Random';
+import { ZONES, type ZoneDef } from '../data/levels';
+import { GEO } from './assets';
+import { MeshBuilder, buildStrip, buildWall } from './MeshBuilder';
+import { makeFrame, type TrackSegment } from './TrackSegment';
+
+export interface DecorGeometry {
+  road: THREE.BufferGeometry;
+  roadKind: 'asphalt' | 'rails' | 'stairs';
+  sidewalk: THREE.BufferGeometry | null; // vertex coloured
+  walls: THREE.BufferGeometry | null; // vertex coloured, brick texture
+  facades: THREE.BufferGeometry | null; // vertex coloured, windows texture
+  graffiti: THREE.BufferGeometry | null;
+  props: THREE.BufferGeometry | null; // vertex coloured plain
+  glow: THREE.BufferGeometry | null; // emissive (lamps, neon)
+  /** anchors for animated things (metro trains on viaduct, cable cabins) */
+  viaduct: { x: number; y: number } | null;
+  cableLine: { x: number; y: number } | null;
+  water: boolean;
+}
+
+const RH = CONFIG.roadHalfWidth;
+const SW = CONFIG.sidewalkWidth;
+const EDGE = RH + SW; // outer edge of the sidewalk
+const CURB = 0.18;
+const frame = makeFrame();
+
+const GUAYACAN = ['#ffd21f', '#ff8fc7', '#f9e04c', '#ff6fb1'];
+const NEON = ['#ff2e88', '#25f4ee', '#ffe600', '#9b5cff', '#3dff7a'];
+
+function shade(hex: string, k: number) {
+  return new THREE.Color(hex).multiplyScalar(k);
+}
+
+/**
+ * Generates all the static geometry of a segment from its zone style: road surface,
+ * curbs, sidewalks, retaining walls, buildings and props. Deterministic from the seed.
+ */
+export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'): DecorGeometry {
+  const zone = ZONES[seg.zone];
+  const rng = new Random(seg.seed ^ 0xdec0);
+  const density = quality === 'low' ? 0.5 : quality === 'medium' ? 0.8 : 1;
+
+  const railsZone = seg.kind === 'metro';
+  const roadKind: DecorGeometry['roadKind'] = seg.kind === 'stairs' ? 'stairs' : railsZone ? 'rails' : 'asphalt';
+  const road = buildStrip(seg, -RH, RH, 0, roadKind === 'stairs' ? 4 : 12);
+
+  const side = new MeshBuilder();
+  const walls = new MeshBuilder();
+  const facades = new MeshBuilder();
+  const graffiti = new MeshBuilder();
+  const props = new MeshBuilder();
+  const glow = new MeshBuilder();
+
+  const elevated = seg.start.y > 0.4 || seg.start.y + seg.rise > 0.4;
+  const isTurn = seg.kind === 'turn';
+  const isJunction = seg.kind === 'junction';
+  const bridge = seg.kind === 'bridge';
+  const tunnel = seg.kind === 'tunnel';
+
+  // ── sidewalks + curbs ───────────────────────────────────────────────
+  for (const sgn of [-1, 1] as const) {
+    const strip = buildStrip(seg, sgn < 0 ? -EDGE : RH, sgn < 0 ? -RH : EDGE, CURB, 3);
+    pushGeo(side, strip, zone.sidewalk);
+    pushGeo(side, buildWall(seg, sgn * RH, CURB, -0.05, sgn < 0 ? 1 : -1), '#9a958c');
+    // the outer face of the sidewalk / retaining wall down to the ground
+    if (bridge) {
+      pushGeo(side, buildWall(seg, sgn * EDGE, CURB, -1.2, sgn), '#8d8f94');
+    } else if (elevated || seg.kind === 'stairs' || seg.kind === 'hill') {
+      pushGeo(walls, buildWall(seg, sgn * EDGE, CURB, 0, sgn, 4, -1.5), shade(zone.sidewalk, 0.85));
+    } else {
+      pushGeo(side, buildWall(seg, sgn * EDGE, CURB, -0.6, sgn), shade(zone.sidewalk, 0.8));
+    }
+  }
+  // road underside for bridges, so it does not look like paper from below
+  if (bridge || elevated) pushGeo(side, buildStrip(seg, -EDGE, EDGE, -1.2, 4), '#6b6d70', true);
+
+  // ── special pieces ──────────────────────────────────────────────────
+  let viaduct: DecorGeometry['viaduct'] = null;
+  let cableLine: DecorGeometry['cableLine'] = null;
+  let water = false;
+
+  if (bridge) {
+    water = !elevated || seg.start.y < 10;
+    for (let s = 2; s < seg.length; s += 2.5) {
+      for (const sgn of [-1, 1]) {
+        props.addLocal(seg, GEO.box, s, sgn * (EDGE - 0.15), CURB + 0.55, [0.08, 1.1, 0.08], '#e8e8e8');
+      }
+    }
+    for (const sgn of [-1, 1]) {
+      for (let s = 0; s < seg.length; s += 6) props.addLocal(seg, GEO.box, s + 3, sgn * (EDGE - 0.15), CURB + 1.1, [0.12, 0.1, 6], '#ffcf33');
+    }
+    for (let s = 10; s < seg.length; s += 22) {
+      seg.sample(s, frame);
+      const h = frame.y + 8;
+      props.addLocal(seg, GEO.cyl, s, 0, -h / 2 - 1.2, [2.2, h, 2.2], '#9ea3a8');
+    }
+  }
+
+  if (tunnel) {
+    for (const sgn of [-1, 1] as const) {
+      pushGeo(walls, buildWall(seg, sgn * EDGE, 6.5, CURB, sgn < 0 ? 1 : -1, 4), '#b9b2a8');
+    }
+    const ceiling = buildStrip(seg, -EDGE - 0.5, EDGE + 0.5, 6.5, 4);
+    ceiling.index!.array.reverse(); // facing down
+    ceiling.computeVertexNormals();
+    pushGeo(side, ceiling, '#5d5a55');
+    for (let s = 4; s < seg.length; s += 8) {
+      glow.addLocal(seg, GEO.box, s, 0, 6.35, [1.6, 0.12, 0.6], '#fff6c8');
+      glow.addLocal(seg, GEO.box, s, -EDGE + 0.1, 3.2, [0.1, 0.25, 2.5], '#ff9d2e');
+      glow.addLocal(seg, GEO.box, s, EDGE - 0.1, 3.2, [0.1, 0.25, 2.5], '#ff9d2e');
+    }
+    // portal arch at the entrance
+    for (const sgn of [-1, 1]) props.addLocal(seg, GEO.box, 0.6, sgn * (EDGE + 0.8), 3.6, [1.6, 7.2, 1.2], '#d9d1c4');
+    props.addLocal(seg, GEO.box, 0.6, 0, 7.4, [EDGE * 2 + 3.2, 1.6, 1.2], '#d9d1c4');
+    props.addLocal(seg, GEO.box, 0.2, 0, 7.4, [6, 0.9, 0.2], '#ffd21f');
+  }
+
+  if (railsZone) {
+    // station canopy + platform signs
+    if (rng.chance(0.6)) {
+      const s0 = rng.range(10, Math.max(12, seg.length - 40));
+      for (let s = s0; s < s0 + 30; s += 6) {
+        for (const sgn of [-1, 1]) props.addLocal(seg, GEO.cyl, s, sgn * (EDGE - 0.6), 2.4, [0.15, 4.4, 0.15], '#c2c7cc');
+      }
+      props.addLocal(seg, GEO.box, s0 + 15, 0, 4.7, [EDGE * 2 + 1, 0.25, 32], '#e9ecef');
+      props.addLocal(seg, GEO.box, s0 + 15, 0, 4.95, [EDGE * 2 + 1.4, 0.25, 32.5], '#f2b705');
+      glow.addLocal(seg, GEO.box, s0 + 2, -EDGE + 0.7, 3.4, [0.1, 0.7, 2.6], '#0a7d3e');
+    }
+  }
+
+  // ── the junction plaza: corners, statue, wall for T junctions ───────
+  if (isJunction) {
+    const L = seg.length;
+    for (const sgn of [-1, 1]) {
+      // corner blocks behind the crossing street
+      addBuilding(facades, props, glow, seg, L - 14, sgn, rng, zone, 10, 8, rng.range(zone.buildingHeight[0], zone.buildingHeight[1]));
+    }
+    // plaza pavement patch covering the crossing
+    const plaza = buildStrip(seg, -EDGE, EDGE, 0.01, 4);
+    pushGeo(side, plaza, shade(zone.road, 1.15), true);
+    // chunky bronze sculpture (an original tribute to the Plaza Botero vibe)
+    if (seg.zone === 'centro' || rng.chance(0.3)) statue(props, seg, L - 6, -EDGE + 1.2, rng);
+    // big arrows painted on the road
+    for (let k = 0; k < 3; k++) glow.addLocal(seg, GEO.box, L - 16 + k * 4, 0, 0.03, [0.8, 0.02, 2.2], '#ffe600', { rotX: 0 });
+    if (seg.blockedStraight) {
+      // T-junction: mural wall straight ahead
+      const wallS = L + 2 * CONFIG.turnRadius;
+      for (let x = -26; x <= 26; x += 6.5) {
+        const h = rng.range(8, 13);
+        seg.sample(L, frame);
+        const px = frame.x + frame.fx * (wallS - L) + frame.rx * x;
+        const pz = frame.z + frame.fz * (wallS - L) + frame.rz * x;
+        facades.add(GEO.box, [px, frame.y + h / 2, pz], frame.heading, [6.5, h, 6], rng.pick(zone.facades), { uvScale: [0.5, h / 12] });
+      }
+      seg.sample(L, frame);
+      const gx = frame.x + frame.fx * (2 * CONFIG.turnRadius - 3.1);
+      const gz = frame.z + frame.fz * (2 * CONFIG.turnRadius - 3.1);
+      graffiti.add(GEO.plane, [gx, frame.y + 3.2, gz], frame.heading, [34, 6, 1], '#ffffff');
+      // crash barrels to sell the "turn now!" moment
+      for (let x = -3; x <= 3; x += 1.5) {
+        const d = 2 * CONFIG.turnRadius - 4.5;
+        props.add(GEO.cyl, [frame.x + frame.fx * d + frame.rx * x, frame.y + 0.55, frame.z + frame.fz * d + frame.rz * x], 0, [0.45, 1.1, 0.45], x % 3 === 0 ? '#ff6a00' : '#ffffff');
+      }
+    }
+  }
+
+  // ── buildings and props along the sides ─────────────────────────────
+  if (!isTurn && !tunnel) {
+    const sEnd = isJunction ? seg.length - 22 : seg.length - 2;
+    for (const sgn of [-1, 1] as const) {
+      if (bridge) continue;
+      let s = 4 + rng.range(0, 3);
+      while (s < sEnd) {
+        const width = rng.range(6, 11);
+        if (s + width > sEnd) break;
+        const style = seg.zone;
+        if (style === 'metrocable' || style === 'comuna13') {
+          hillsideHouses(facades, walls, props, seg, s, width, sgn, rng, zone, density);
+        } else {
+          const h = rng.range(zone.buildingHeight[0], zone.buildingHeight[1]);
+          addBuilding(facades, props, glow, seg, s + width / 2, sgn, rng, zone, width, rng.range(7, 11), h);
+        }
+        s += width + rng.range(0.3, 1.5);
+      }
+    }
+    sidewalkProps(props, glow, graffiti, seg, rng, zone, density);
+  }
+
+  // metro viaduct in the Metro zone (elevated line beside the road, like Medellín's Line A)
+  if (seg.zone === 'metro' && !isTurn && !tunnel && !isJunction) {
+    const vx = -(EDGE + 10);
+    viaduct = { x: vx, y: 9 };
+    for (let s = 0; s < seg.length; s += 3) {
+      seg.sample(s, frame);
+      const groundY = -1.5;
+      props.addLocal(seg, GEO.box, s + 1.5, vx, 0, [7, 1.1, 3.2], '#cfd2d4', { absoluteY: 9 });
+      if (Math.floor(s / 3) % 6 === 0) {
+        props.addLocal(seg, GEO.box, s, vx, 0, [1.6, 9 - groundY, 1.6], '#b8bcc0', { absoluteY: (9 + groundY) / 2 });
+        props.addLocal(seg, GEO.box, s, vx, 0, [6, 0.8, 1.6], '#b8bcc0', { absoluteY: 8.2 });
+      }
+      if (Math.floor(s / 3) % 2 === 0) props.addLocal(seg, GEO.box, s, vx + 3.4, 0, [0.12, 1.2, 0.12], '#7d8287', { absoluteY: 10.2 });
+    }
+  }
+
+  // metrocable line (towers + cables) running parallel on the hills
+  if ((seg.zone === 'metrocable' || seg.zone === 'comuna13') && !isTurn && !isJunction) {
+    const cx = EDGE + 18;
+    const cy = 28;
+    cableLine = { x: cx, y: cy };
+    for (let s = rng.range(5, 25); s < seg.length; s += 45) {
+      tower(props, seg, s, cx, cy);
+    }
+    for (const dx of [-1.6, 1.6]) {
+      for (let s = 0; s < seg.length; s += 5) {
+        props.addLocal(seg, GEO.box, s + 2.5, cx + dx, 0, [0.06, 0.06, 5.2], '#333', { absoluteY: cy + 1.2 });
+      }
+    }
+  }
+
+  return {
+    road,
+    roadKind,
+    sidewalk: side.build(),
+    walls: walls.build(),
+    facades: facades.build(),
+    graffiti: graffiti.build(),
+    props: props.build(),
+    glow: glow.build(),
+    viaduct,
+    cableLine,
+    water,
+  };
+}
+
+function pushGeo(b: MeshBuilder, g: THREE.BufferGeometry, color: string | THREE.Color, _flip = false) {
+  b.add(g, [0, 0, 0], 0, [1, 1, 1], color);
+  g.dispose();
+}
+
+function addBuilding(
+  facades: MeshBuilder,
+  props: MeshBuilder,
+  glow: MeshBuilder,
+  seg: TrackSegment,
+  s: number,
+  sgn: number,
+  rng: Random,
+  zone: ZoneDef,
+  width: number,
+  depth: number,
+  height: number,
+) {
+  const x = sgn * (EDGE + 0.6 + depth / 2);
+  const color = rng.pick(zone.facades);
+  facades.addLocal(seg, GEO.box, s, x, height / 2 - 1.5, [depth, height + 3, width], color, {
+    uvScale: [width / 12, (height + 3) / 12],
+  });
+  // roof slab / water tanks
+  props.addLocal(seg, GEO.box, s, x, height + 1.5 + 0.15, [depth + 0.4, 0.3, width + 0.4], rng.pick(zone.roofs));
+  if (rng.chance(0.4)) props.addLocal(seg, GEO.cyl, s + rng.range(-2, 2), x, height + 2.3, [0.8, 1.4, 0.8], '#2b6cb0');
+  // ground floor shop band + awning
+  const shop = rng.pick(['#ff5d5d', '#ffd23f', '#3ec1d3', '#7ed957', '#ff8a3d', '#ffffff']);
+  props.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.55), 1.4, [0.1, 2.6, width * 0.92], shade(color, 0.75));
+  if (zone.id !== 'poblado' || rng.chance(0.3)) {
+    props.addLocal(seg, GEO.box, s, sgn * (EDGE - 0.4), 2.9, [1.8, 0.12, width * 0.85], shop, { rotZ: sgn * 0.25 });
+    // sign over the door
+    props.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.5), 3.6, [0.15, 0.8, width * 0.6], rng.pick(['#ffffff', '#ffe66d', '#ff6b6b', '#4ecdc4']));
+  }
+  if (zone.id === 'tranvia' && rng.chance(0.7)) {
+    // traditional wooden balconies
+    for (let f = 1; f <= Math.min(3, Math.floor(height / 3.5)); f++) {
+      props.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.1), f * 3.3 + 1.2, [1.1, 0.9, width * 0.6], '#7a4a24');
+    }
+  }
+  if (zone.night) {
+    // lit storefront and a neon sign
+    glow.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.5), 1.4, [0.05, 1.8, width * 0.6], '#ffd9a0');
+    if (rng.chance(0.6)) glow.addLocal(seg, GEO.box, s + rng.range(-2, 2), sgn * (EDGE + 0.45), rng.range(4, 8), [0.1, 0.6, 2.8], rng.pick(NEON));
+  }
+}
+
+/** Stacked exposed-brick houses climbing the hill (metrocable / comuna 13). */
+function hillsideHouses(
+  facades: MeshBuilder,
+  walls: MeshBuilder,
+  props: MeshBuilder,
+  seg: TrackSegment,
+  s: number,
+  width: number,
+  sgn: number,
+  rng: Random,
+  zone: ZoneDef,
+  density: number,
+) {
+  const rows = density < 0.7 ? 2 : 3;
+  for (let r = 0; r < rows; r++) {
+    const depth = rng.range(5, 7);
+    const h = rng.range(zone.buildingHeight[0], zone.buildingHeight[1]);
+    const x = sgn * (EDGE + 0.6 + depth / 2 + r * 7.5);
+    const lift = r * 4.5 - 1.5;
+    const painted = zone.id === 'comuna13' || rng.chance(0.25);
+    const ss = s + rng.range(-1, 1) + r * 1.3;
+    if (painted) {
+      facades.addLocal(seg, GEO.box, ss, x, lift + h / 2, [depth, h, width * 0.95], rng.pick(zone.facades), { uvScale: [width / 12, h / 12] });
+    } else {
+      walls.addLocal(seg, GEO.box, ss, x, lift + h / 2, [depth, h, width * 0.95], rng.pick(['#ffffff', '#f3e1d2', '#ffe8d6']), { uvScale: [width / 8, h / 8] });
+    }
+    // corrugated roof / terrace
+    props.addLocal(seg, GEO.box, ss, x, lift + h + 0.1, [depth + 0.5, 0.2, width], rng.pick(zone.roofs), { rotX: rng.range(-0.05, 0.05) });
+    if (rng.chance(0.35)) props.addLocal(seg, GEO.box, ss, x - sgn * 1, lift + h + 0.6, [0.2, 1, 3], '#e5e5e5');
+    // laundry line with colourful clothes
+    if (r === 0 && rng.chance(0.4)) {
+      for (let k = 0; k < 4; k++) props.addLocal(seg, GEO.box, ss - 2 + k * 1.1, sgn * (EDGE + 0.4), 2.3, [0.05, 0.6, 0.7], rng.pick(['#ff5d8f', '#3ec1d3', '#ffd23f', '#ffffff']));
+    }
+  }
+}
+
+function sidewalkProps(props: MeshBuilder, glow: MeshBuilder, graffiti: MeshBuilder, seg: TrackSegment, rng: Random, zone: ZoneDef, density: number) {
+  const L = seg.length;
+  const z = zone.id;
+  const step = 11 / density;
+  let lastPost: number | null = null;
+  for (let s = rng.range(3, 8); s < L - 3; s += step * rng.range(0.8, 1.3)) {
+    for (const sgn of [-1, 1] as const) {
+      const x = sgn * (RH + 0.7);
+      const r = rng.next();
+      if (r < 0.35) {
+        // lamp / utility post
+        props.addLocal(seg, GEO.cyl, s, x, CURB + 3.2, [0.1, 6.4, 0.1], '#5b5f66');
+        props.addLocal(seg, GEO.box, s, x - sgn * 0.6, CURB + 6.3, [1.4, 0.08, 0.08], '#5b5f66', { yaw: Math.PI / 2 });
+        glow.addLocal(seg, GEO.box, s, x - sgn * 1.2, CURB + 6.2, [0.35, 0.12, 0.25], z === 'poblado' ? '#ffd28a' : '#fff1c1');
+        if ((z === 'centro' || z === 'metrocable' || z === 'comuna13') && lastPost !== null && sgn === 1) {
+          // the famous tangle of overhead cables
+          const mid = (lastPost + s) / 2;
+          const span = s - lastPost;
+          for (let k = 0; k < 3; k++) props.addLocal(seg, GEO.box, mid, x - 0.1 * k, CURB + 5.6 - k * 0.25, [0.04, 0.04, span], '#1d1d1d');
+          if (rng.chance(0.5)) props.addLocal(seg, GEO.box, s, 0, CURB + 5.9, [RH * 2 + 1.4, 0.04, 0.04], '#1d1d1d');
+        }
+        if (sgn === 1) lastPost = s;
+      } else if (r < 0.6) {
+        // guayacán tree (yellow or pink blossoms) or a palm in El Poblado
+        const tx = sgn * (EDGE - 0.9);
+        props.addLocal(seg, GEO.cylLow, s, tx, CURB + 1.4, [0.16, 2.8, 0.16], '#6b4a2b');
+        if (z === 'poblado') {
+          for (let k = 0; k < 5; k++) props.addLocal(seg, GEO.box, s, tx, CURB + 3.6, [0.25, 0.06, 2.4], '#2e7d32', { yaw: (k * Math.PI) / 5, rotX: 0.35 });
+        } else {
+          const c = rng.chance(0.55) ? rng.pick(GUAYACAN) : '#4caf50';
+          props.addLocal(seg, GEO.sphereLow, s, tx, CURB + 3.6, [1.6, 1.3, 1.6], c);
+          props.addLocal(seg, GEO.sphereLow, s + 0.7, tx - sgn * 0.4, CURB + 4.2, [1.0, 0.9, 1.0], c);
+        }
+      } else if (r < 0.75 && (z === 'centro' || z === 'tranvia')) {
+        // street vendor: umbrella + cart
+        const vx = sgn * (EDGE - 1.2);
+        props.addLocal(seg, GEO.box, s, vx, CURB + 0.5, [1.0, 1.0, 1.6], '#c0392b');
+        props.addLocal(seg, GEO.cylLow, s, vx, CURB + 1.6, [0.04, 2.2, 0.04], '#444');
+        props.addLocal(seg, GEO.cone, s, vx, CURB + 2.7, [1.3, 0.5, 1.3], rng.pick(['#ffd23f', '#ff5d8f', '#3ec1d3', '#ffffff']));
+        person(props, seg, s + 1.1, vx, rng);
+      } else if (r < 0.85 && (z === 'poblado' || z === 'tranvia')) {
+        // café tables with parasols
+        const cx = sgn * (EDGE - 1.2);
+        props.addLocal(seg, GEO.cyl, s, cx, CURB + 0.4, [0.5, 0.06, 0.5], '#eeeeee');
+        props.addLocal(seg, GEO.cylLow, s, cx, CURB + 1.2, [0.04, 2.2, 0.04], '#444');
+        props.addLocal(seg, GEO.cone, s, cx, CURB + 2.3, [1.1, 0.4, 1.1], rng.pick(NEON));
+      } else if (r < 0.92) {
+        person(props, seg, s, sgn * (EDGE - rng.range(0.6, 2.2)), rng);
+      } else if (z === 'comuna13') {
+        // painted wall segment with graffiti
+        graffiti.addLocal(seg, GEO.box, s, sgn * (EDGE - 0.15), CURB + 1.2, [0.2, 2.4, 6], '#ffffff', { uvScale: [1, 1] });
+      }
+    }
+    // tram catenary: poles both sides + overhead wire across
+    if (z === 'tranvia' && rng.chance(0.6)) {
+      for (const sgn of [-1, 1]) props.addLocal(seg, GEO.cylLow, s, sgn * (RH + 0.4), CURB + 3, [0.09, 6, 0.09], '#2f3640');
+      props.addLocal(seg, GEO.box, s, 0, CURB + 5.7, [RH * 2 + 1, 0.05, 0.05], '#2f3640');
+    }
+    // comuna 13 bunting
+    if (z === 'comuna13' && rng.chance(0.5)) {
+      for (let k = -5; k <= 5; k++) props.addLocal(seg, GEO.cone, s, k * 0.75, CURB + 5.2 - Math.cos((k / 5) * 1.2) * 0.4, [0.2, 0.35, 0.05], NEON[(k + 10) % NEON.length], { rotX: Math.PI });
+    }
+  }
+  // comuna 13 outdoor escalator: orange canopy climbing next to the street
+  if (z === 'comuna13' && seg.length > 40 && rng.chance(0.6)) {
+    const sgn = rng.chance(0.5) ? 1 : -1;
+    const ex = sgn * (EDGE + 3.5);
+    for (let k = 0; k < 6; k++) {
+      const s = 8 + k * 4;
+      props.addLocal(seg, GEO.box, s, ex, 0.6 + k * 1.2, [2, 0.25, 4.2], '#8d8f94', { rotX: -0.28 });
+      props.addLocal(seg, GEO.box, s, ex, 3.2 + k * 1.2, [2.6, 0.12, 4.4], '#ff7a1a', { rotX: -0.28 });
+      for (const d of [-1.2, 1.2]) props.addLocal(seg, GEO.cylLow, s, ex + d, 1.9 + k * 1.2, [0.06, 2.6, 0.06], '#555');
+    }
+  }
+}
+
+function person(props: MeshBuilder, seg: TrackSegment, s: number, x: number, rng: Random) {
+  const skin = rng.pick(['#8d5a3b', '#c68a5e', '#e0b08a', '#a8704a']);
+  const shirt = rng.pick(['#e74c3c', '#3498db', '#f1c40f', '#2ecc71', '#9b59b6', '#ffffff', '#ff7aa2']);
+  props.addLocal(seg, GEO.capsule, s, x, CURB + 0.55, [0.16, 0.5, 0.14], rng.pick(['#2c3e50', '#34495e', '#1e3a8a']));
+  props.addLocal(seg, GEO.capsule, s, x, CURB + 1.2, [0.22, 0.32, 0.17], shirt);
+  props.addLocal(seg, GEO.sphereLow, s, x, CURB + 1.72, [0.17, 0.19, 0.17], skin);
+}
+
+function statue(props: MeshBuilder, seg: TrackSegment, s: number, x: number, rng: Random) {
+  const bronze = '#7a5a2a';
+  props.addLocal(seg, GEO.box, s, x, CURB + 0.6, [2.0, 1.2, 2.0], '#d8d2c8');
+  const kind = rng.int(0, 1);
+  if (kind === 0) {
+    // round seated figure
+    props.addLocal(seg, GEO.sphere, s, x, CURB + 2.2, [0.95, 0.9, 0.85], bronze);
+    props.addLocal(seg, GEO.sphere, s, x, CURB + 3.35, [0.42, 0.45, 0.42], bronze);
+    props.addLocal(seg, GEO.sphere, s - 0.5, x, CURB + 1.5, [0.45, 0.35, 0.6], bronze);
+    props.addLocal(seg, GEO.sphere, s + 0.5, x, CURB + 1.5, [0.45, 0.35, 0.6], bronze);
+  } else {
+    // chunky bird
+    props.addLocal(seg, GEO.sphere, s, x, CURB + 2.1, [1.0, 0.75, 0.7], bronze);
+    props.addLocal(seg, GEO.sphere, s - 0.9, x, CURB + 2.7, [0.38, 0.38, 0.38], bronze);
+    props.addLocal(seg, GEO.cone, s - 1.35, x, CURB + 2.7, [0.12, 0.4, 0.12], bronze, { rotZ: Math.PI / 2 });
+  }
+}
+
+function tower(props: MeshBuilder, seg: TrackSegment, s: number, x: number, cy: number) {
+  seg.sample(s, frame);
+  const base = frame.y - 1.5;
+  const h = cy + 2 - base;
+  props.addLocal(seg, GEO.box, s, x, 0, [1.0, h, 1.0], '#e6e6e6', { absoluteY: base + h / 2 });
+  props.addLocal(seg, GEO.box, s, x, 0, [4.4, 0.5, 0.8], '#f2b705', { absoluteY: cy + 1.6 });
+  props.addLocal(seg, GEO.cyl, s, x - 1.6, 0, [0.5, 0.25, 0.5], '#333', { absoluteY: cy + 1.4, rotZ: Math.PI / 2 });
+  props.addLocal(seg, GEO.cyl, s, x + 1.6, 0, [0.5, 0.25, 0.5], '#333', { absoluteY: cy + 1.4, rotZ: Math.PI / 2 });
+}
