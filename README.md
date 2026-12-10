@@ -1,0 +1,38 @@
+# NEA RUNNER — La cuota pendiente
+
+> "Corra, nea, que llegó la cuota"
+
+Endless runner 3D para web. El Nea corre por Medellín mientras La Cobradora lo persigue por la cuota alimentaria. Es una parodia humorística sin glorificar la cultura narco.
+
+## Ejecutar
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # Vitest (generador, equidad, determinismo, autopiloto)
+npm run build    # tsc + vite build
+```
+
+## Controles
+
+| Acción | Teclado | Móvil |
+|---|---|---|
+| Carril / ruta | A ← · D → | deslizar izq/der |
+| Saltar | W ↑ Espacio | deslizar arriba |
+| Deslizarse | S ↓ | deslizar abajo |
+| Pitazo (habilidad) | E | doble toque |
+| Pausa | ESC | botón ⏸ |
+
+## Arquitectura
+
+- `src/game/core`: `GameEngine` es TypeScript puro y determinista, con subpasos de 1/120 s y un EventBus. `GameState` usa Zustand para la UI y el guardado. `GameLoop` conecta el motor con R3F, el audio y el HUD.
+- `src/game/world`: segmentos de pista como arcos de curvatura constante con marco estable (tangente, lateral y arriba). El generador procedural usa semillas y crea curvas, bifurcaciones y cruces en T con decisión real. La decoración por zona se fusiona en mallas con vertex colors.
+- `src/game/obstacles`: biblioteca de obstáculos y patrones con "carril seguro" garantizado. Los vehículos en movimiento se pre-desplazan y los buses tienen rampa y techo caminable.
+- `src/game/player` y `src/game/enemies`: movimiento, colisiones, máquina de animación y persecución.
+- `src/game/powerups`: Metrocable, Moto DT, La Tarjetica (imán), Empanada (escudo), Tintico (x2) y Pitazo.
+- `src/game/audio`: SFX sintetizados (WAV en memoria vía Howler) y música dembow generada en vivo con WebAudio. No usa audio con copyright.
+- `src/game/ui`: menú, HUD, pausa, game over, ajustes, personajes, tienda y misiones.
+
+Zonas: El Centro, Metro, Metrocable, Comuna 13, Tranvía de Ayacucho, Laureles/El Poblado.
+
+El progreso se guarda en `localStorage` (`nea-runner-save-v1`). La calidad (baja, media o alta) ajusta el DPR y las sombras. El juego se pausa al ocultar la pestaña.
