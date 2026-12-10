@@ -1,0 +1,96 @@
+import { useEffect } from 'react';
+import { engine, useGame } from '../game/core/GameState';
+
+/**
+ * Keyboard + touch swipe controls. Swipes are detected on pointer events over the whole
+ * game area; default browser gestures are disabled via CSS (touch-action: none).
+ */
+export function useInput() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const st = useGame.getState();
+      if (e.repeat) return;
+      if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (st.screen === 'playing') st.pause();
+        else if (st.screen === 'paused' && !st.modal) st.resume();
+        return;
+      }
+      if (st.screen !== 'playing') {
+        if ((e.code === 'Enter' || e.code === 'Space') && (st.screen === 'menu' || st.screen === 'gameover') && !st.modal) {
+          e.preventDefault();
+          st.startGame();
+        }
+        return;
+      }
+      switch (e.code) {
+        case 'KeyA':
+        case 'ArrowLeft':
+          engine.input('left');
+          break;
+        case 'KeyD':
+        case 'ArrowRight':
+          engine.input('right');
+          break;
+        case 'KeyW':
+        case 'ArrowUp':
+        case 'Space':
+          engine.input('jump');
+          break;
+        case 'KeyS':
+        case 'ArrowDown':
+          engine.input('slide');
+          break;
+        case 'KeyE':
+          engine.input('ability');
+          break;
+        default:
+          return;
+      }
+      e.preventDefault();
+    };
+
+    let sx = 0;
+    let sy = 0;
+    let tracking = false;
+    let fired = false;
+    const isUi = (t: EventTarget | null) => t instanceof Element && !!t.closest('[data-ui]');
+    const down = (e: PointerEvent) => {
+      if (isUi(e.target) || useGame.getState().screen !== 'playing') return;
+      tracking = true;
+      fired = false;
+      sx = e.clientX;
+      sy = e.clientY;
+    };
+    const move = (e: PointerEvent) => {
+      if (!tracking || fired) return;
+      const dx = e.clientX - sx;
+      const dy = e.clientY - sy;
+      const min = Math.max(24, Math.min(window.innerWidth, window.innerHeight) * 0.045);
+      if (Math.abs(dx) < min && Math.abs(dy) < min) return;
+      fired = true;
+      if (Math.abs(dx) > Math.abs(dy)) engine.input(dx < 0 ? 'left' : 'right');
+      else engine.input(dy < 0 ? 'jump' : 'slide');
+    };
+    const up = () => {
+      // a quick tap without swipe does nothing (avoids accidental jumps)
+      tracking = false;
+    };
+    const onVisibility = () => {
+      if (document.hidden) useGame.getState().pause();
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', down, { passive: true });
+    window.addEventListener('pointermove', move, { passive: true });
+    window.addEventListener('pointerup', up, { passive: true });
+    window.addEventListener('pointercancel', up, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+}
