@@ -72,48 +72,203 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
 }
 
 let _graffiti: THREE.Texture | null | undefined;
-/** Colourful mural texture for Comuna 13 walls. */
+/**
+ * Comuna 13 style street mural (original artwork): a sky-to-sunset background band,
+ * a big face with a patterned headwrap, a toucan, flowers and a hummingbird, chunky
+ * outlined lettering with highlights, paint drips and small tags, over a stucco wall.
+ */
 export function graffitiTexture() {
   if (_graffiti !== undefined) return _graffiti;
-  _graffiti = canvasTex(512, 256, (g) => {
-    const cols = ['#ff3d7f', '#ffd23f', '#3ec1d3', '#7ed957', '#ff8a3d', '#a66cff', '#ffffff', '#111111'];
-    g.fillStyle = '#f5e6c8';
-    g.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 40; i++) {
-      g.fillStyle = cols[i % cols.length];
-      g.globalAlpha = 0.85;
+  _graffiti = canvasTex(1024, 512, (g) => {
+    let seed = 1337;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const W = 1024;
+    const H = 512;
+    // stucco wall
+    g.fillStyle = '#efe4cf';
+    g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 4000; i++) {
+      g.fillStyle = `rgba(0,0,0,${rnd() * 0.06})`;
+      g.fillRect(rnd() * W, rnd() * H, 2, 2);
+    }
+    // background band: wavy sky → sunset
+    const bg = g.createLinearGradient(0, 40, 0, 470);
+    bg.addColorStop(0, '#2bb5d8');
+    bg.addColorStop(0.55, '#ff9f45');
+    bg.addColorStop(1, '#ff3d7f');
+    g.fillStyle = bg;
+    g.beginPath();
+    g.moveTo(0, 60);
+    for (let x = 0; x <= W; x += 32) g.lineTo(x, 50 + Math.sin(x / 90) * 14);
+    g.lineTo(W, 470);
+    for (let x = W; x >= 0; x -= 32) g.lineTo(x, 470 + Math.sin(x / 70) * 10);
+    g.closePath();
+    g.fill();
+    // hills of the barrio with little houses
+    g.fillStyle = '#2e7d4f';
+    g.beginPath();
+    g.moveTo(0, 470);
+    for (let x = 0; x <= W; x += 16) g.lineTo(x, 380 - Math.sin(x / 160) * 50 - Math.sin(x / 47) * 8);
+    g.lineTo(W, 470);
+    g.fill();
+    for (let i = 0; i < 70; i++) {
+      const x = rnd() * W;
+      const y = 360 + rnd() * 90 - Math.sin(x / 160) * 50;
+      g.fillStyle = ['#d9653b', '#f4d35e', '#ffffff', '#ee964b', '#3a86ff'][i % 5];
+      g.fillRect(x, y, 14, 10);
+      g.fillStyle = '#2b2b2b';
+      g.fillRect(x + 4, y + 3, 4, 4);
+    }
+    // big face with patterned headwrap (left)
+    const fx = 230;
+    const fy = 230;
+    g.fillStyle = '#8a4b2a';
+    g.beginPath();
+    g.ellipse(fx, fy, 105, 130, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#a35d36';
+    g.beginPath();
+    g.ellipse(fx - 25, fy - 20, 60, 85, -0.2, 0, Math.PI * 2);
+    g.fill();
+    // headwrap
+    g.fillStyle = '#ffd23f';
+    g.beginPath();
+    g.ellipse(fx, fy - 115, 120, 70, 0, Math.PI, Math.PI * 2);
+    g.fill();
+    for (let i = 0; i < 9; i++) {
+      g.fillStyle = ['#ff3d7f', '#3ec1d3', '#111'][i % 3];
       g.beginPath();
-      g.ellipse(Math.random() * 512, Math.random() * 256, 20 + Math.random() * 70, 10 + Math.random() * 50, Math.random() * 3, 0, Math.PI * 2);
+      g.arc(fx - 95 + i * 24, fy - 140 + Math.sin(i) * 8, 7, 0, Math.PI * 2);
+      g.fill();
+    }
+    // closed eyes, lips, earring
+    g.strokeStyle = '#1b0f08';
+    g.lineWidth = 6;
+    for (const ex of [-40, 40]) {
+      g.beginPath();
+      g.arc(fx + ex, fy - 10, 20, 0.1, Math.PI - 0.1);
+      g.stroke();
+    }
+    g.fillStyle = '#d7263d';
+    g.beginPath();
+    g.ellipse(fx, fy + 65, 32, 14, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = '#ffd23f';
+    g.lineWidth = 5;
+    g.beginPath();
+    g.arc(fx + 108, fy + 40, 14, 0, Math.PI * 2);
+    g.stroke();
+    // toucan on the right
+    const tx = 950;
+    const ty = 230;
+    g.fillStyle = '#111';
+    g.beginPath();
+    g.ellipse(tx, ty + 40, 55, 85, 0.2, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#fff6d5';
+    g.beginPath();
+    g.ellipse(tx - 25, ty - 5, 28, 32, 0, 0, Math.PI * 2);
+    g.fill();
+    const beak = g.createLinearGradient(tx - 125, ty, tx - 30, ty);
+    beak.addColorStop(0, '#d7263d');
+    beak.addColorStop(0.5, '#ff9f1c');
+    beak.addColorStop(1, '#7ed957');
+    g.fillStyle = beak;
+    g.beginPath();
+    g.moveTo(tx - 40, ty - 25);
+    g.quadraticCurveTo(tx - 110, ty - 40, tx - 125, ty + 5);
+    g.quadraticCurveTo(tx - 90, ty + 10, tx - 40, ty + 10);
+    g.fill();
+    g.fillStyle = '#3ec1d3';
+    g.beginPath();
+    g.arc(tx - 25, ty - 10, 11, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#111';
+    g.beginPath();
+    g.arc(tx - 25, ty - 10, 5, 0, Math.PI * 2);
+    g.fill();
+    // flowers + hummingbird
+    const petals = ['#ff3d7f', '#ffd23f', '#a66cff', '#ffffff', '#ff8a3d'];
+    for (let i = 0; i < 16; i++) {
+      const x = 380 + rnd() * 380;
+      const y = 330 + rnd() * 120;
+      const r = 14 + rnd() * 16;
+      g.fillStyle = petals[i % petals.length];
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        g.beginPath();
+        g.ellipse(x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, r * 0.5, r * 0.28, a, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = '#5a2d0c';
+      g.beginPath();
+      g.arc(x, y, r * 0.25, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = '#16a085';
+    g.beginPath();
+    g.ellipse(690, 120, 34, 14, -0.4, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#3ec1d3';
+    g.beginPath();
+    g.ellipse(680, 100, 30, 8, -1.1, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = '#111';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(660, 132);
+    g.lineTo(620, 150);
+    g.stroke();
+    // chunky lettering with outline, shadow and highlight
+    const word = ['COMUNA 13', 'PARCHE', 'BARRIO', 'TRECE'][Math.floor(rnd() * 4)];
+    g.font = 'bold 96px Impact, "Arial Black", sans-serif';
+    g.textAlign = 'center';
+    g.lineJoin = 'round';
+    const lx = 560;
+    const ly = 250;
+    g.fillStyle = '#111';
+    g.fillText(word, lx + 8, ly + 8);
+    g.lineWidth = 18;
+    g.strokeStyle = '#111';
+    g.strokeText(word, lx, ly);
+    const lg = g.createLinearGradient(0, ly - 100, 0, ly);
+    lg.addColorStop(0, '#ffe66d');
+    lg.addColorStop(0.5, '#ff8a3d');
+    lg.addColorStop(1, '#ff3d7f');
+    g.fillStyle = lg;
+    g.fillText(word, lx, ly);
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(255,255,255,0.8)';
+    g.strokeText(word, lx - 3, ly - 4);
+    // drips
+    for (let i = 0; i < 40; i++) {
+      const x = rnd() * W;
+      const y = 60 + rnd() * 380;
+      const len = 10 + rnd() * 45;
+      g.fillStyle = petals[i % petals.length];
+      g.globalAlpha = 0.8;
+      g.fillRect(x, y, 3, len);
+      g.beginPath();
+      g.arc(x + 1.5, y + len, 3, 0, Math.PI * 2);
       g.fill();
     }
     g.globalAlpha = 1;
-    // big eye motifs + lettering
-    for (let i = 0; i < 3; i++) {
-      const x = 80 + i * 170;
-      g.fillStyle = '#fff';
-      g.beginPath();
-      g.ellipse(x, 120, 50, 28, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = cols[i + 2];
-      g.beginPath();
-      g.arc(x, 120, 20, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#111';
-      g.beginPath();
-      g.arc(x, 120, 9, 0, Math.PI * 2);
-      g.fill();
+    // small tags along the bottom
+    g.font = 'italic bold 26px "Comic Sans MS", cursive';
+    for (let i = 0; i < 7; i++) {
+      g.save();
+      g.translate(40 + i * 145 + rnd() * 30, 490 - rnd() * 10);
+      g.rotate((rnd() - 0.5) * 0.3);
+      g.fillStyle = ['#111', '#1d4ed8', '#c1121f'][i % 3];
+      g.fillText(['nea', 'zr7', 'parce', 'kno', 'lu13', 'flow', 'mk'][i], 0, 0);
+      g.restore();
     }
-    g.font = 'bold 54px Impact, sans-serif';
-    g.lineWidth = 6;
-    g.strokeStyle = '#111';
-    const words = ['NEA', 'PARCE', 'C13', 'FLOW', 'BACANO'];
-    for (let i = 0; i < 4; i++) {
-      const w = words[Math.floor(Math.random() * words.length)];
-      const x = Math.random() * 400;
-      const y = 50 + Math.random() * 190;
-      g.strokeText(w, x, y);
-      g.fillStyle = cols[Math.floor(Math.random() * 6)];
-      g.fillText(w, x, y);
+    // weathering
+    for (let i = 0; i < 120; i++) {
+      g.fillStyle = `rgba(239,228,207,${0.3 + rnd() * 0.5})`;
+      g.beginPath();
+      g.arc(rnd() * W, rnd() * H, 1 + rnd() * 4, 0, Math.PI * 2);
+      g.fill();
     }
   });
   return _graffiti;

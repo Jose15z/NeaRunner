@@ -417,7 +417,7 @@ function sidewalkProps(props: MeshBuilder, glow: MeshBuilder, graffiti: MeshBuil
         props.addLocal(seg, GEO.cyl, s, cx, CURB + 0.4, [0.5, 0.06, 0.5], '#eeeeee');
         props.addLocal(seg, GEO.cylLow, s, cx, CURB + 1.2, [0.04, 2.2, 0.04], '#444');
         props.addLocal(seg, GEO.cone, s, cx, CURB + 2.3, [1.1, 0.4, 1.1], rng.pick(NEON));
-      } else if (r < 0.92) {
+      } else if (r < (z === 'comuna13' ? 0.78 : 0.92)) {
         person(props, seg, s, sgn * (EDGE - rng.range(0.6, 2.2)), rng);
       } else if (z === 'comuna13') {
         // painted wall segment with graffiti
