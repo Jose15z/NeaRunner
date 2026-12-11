@@ -56,7 +56,7 @@ export function Shop() {
           const selected = save.selectedMoto === m.id;
           return (
             <div key={m.id} className={`card ${selected ? 'card-selected' : ''}`}>
-              <div className="card-icon" style={{ background: `linear-gradient(135deg, ${m.color} 60%, ${m.accent} 60%)` }}>
+              <div className="card-icon" style={{ background: `linear-gradient(135deg, ${m.color} 50%, ${m.decalColor ?? m.accent} 50%, ${m.decalColor ?? m.accent} 66%, ${m.accent} 66%)` }}>
                 🏍️
               </div>
               <div className="card-main">

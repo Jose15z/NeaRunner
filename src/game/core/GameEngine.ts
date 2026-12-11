@@ -21,6 +21,8 @@ export interface RunSetup {
   maxPitos: number;
   doubleJump: boolean;
   startShield?: boolean;
+  /** a timed power active from the first metre (character perks) */
+  startPower?: 'tarjeta' | 'tintico';
 }
 
 export interface Transform {
@@ -124,6 +126,7 @@ export class GameEngine {
     this.powers.reset(setup.upgrades, setup.maxPitos);
     this.move.maxJumps = setup.doubleJump ? 2 : 1;
     if (setup.startShield) this.powers.shield = true;
+    if (setup.startPower) this.powers.apply(setup.startPower);
     this.score.reset(setup.baseMultiplier);
     this.status = 'running';
     this.speed = CONFIG.baseSpeed * 0.6;

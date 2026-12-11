@@ -22,6 +22,10 @@ export interface SaveData {
   selectedCharacter: string;
   unlockedMotos: string[];
   selectedMoto: string;
+  /** bought outfits as "characterId:outfitId" */
+  unlockedOutfits: string[];
+  /** outfit worn by each character ('base' when missing) */
+  selectedOutfits: Record<string, string>;
   upgrades: Partial<Record<TimedPower, number>>;
   /** index of the first mission in the current set of three */
   missionCursor: number;
@@ -45,6 +49,8 @@ export function defaultSave(): SaveData {
     selectedCharacter: 'nea',
     unlockedMotos: ['clasica'],
     selectedMoto: 'clasica',
+    unlockedOutfits: [],
+    selectedOutfits: {},
     upgrades: {},
     missionCursor: 0,
     missionProgress: {},
@@ -90,6 +96,8 @@ export function loadSave(store: StorageLike | null = storage()): SaveData {
       missionProgress: { ...(parsed.missionProgress ?? {}) },
       unlockedCharacters: Array.from(new Set(['nea', ...(parsed.unlockedCharacters ?? [])])),
       unlockedMotos: Array.from(new Set(['clasica', ...(parsed.unlockedMotos ?? [])])),
+      unlockedOutfits: Array.from(new Set(parsed.unlockedOutfits ?? [])),
+      selectedOutfits: { ...(parsed.selectedOutfits ?? {}) },
       version: 1,
     };
   } catch {

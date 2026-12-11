@@ -66,6 +66,8 @@ interface GameStore {
   finishRun: (quote: string) => void;
   buyCharacter: (id: string) => boolean;
   selectCharacter: (id: string) => void;
+  buyOutfit: (charId: string, outfitId: string) => boolean;
+  selectOutfit: (charId: string, outfitId: string) => void;
   buyMoto: (id: string) => boolean;
   selectMoto: (id: string) => void;
   buyUpgrade: (p: TimedPower) => boolean;
@@ -97,6 +99,8 @@ function buildSetup(save: SaveData): RunSetup {
   const char = save.selectedCharacter;
   if (char === 'mototaxista') upgrades.moto = (upgrades.moto ?? 0) + 1.25;
   if (char === 'busetero') upgrades.tarjeta = (upgrades.tarjeta ?? 0) + 1.9;
+  if (char === 'arriero') upgrades.metrocable = (upgrades.metrocable ?? 0) + 1.25;
+  if (char === 'silletera') upgrades.tintico = (upgrades.tintico ?? 0) + 1.9;
   return {
     seed: Math.floor(Math.random() * 1e9),
     baseMultiplier: save.multiplierLevel + (char === 'senora' ? 1 : 0),
@@ -104,6 +108,7 @@ function buildSetup(save: SaveData): RunSetup {
     maxPitos: char === 'reguetonero' ? 2 : 1,
     doubleJump: char === 'parcero',
     startShield: char === 'empanadera',
+    startPower: char === 'hincha' ? 'tintico' : char === 'runner' ? 'tarjeta' : undefined,
   };
 }
 
@@ -188,6 +193,28 @@ export const useGame = create<GameStore>((set, get) => ({
     const save = { ...get().save };
     if (!save.unlockedCharacters.includes(id)) return;
     save.selectedCharacter = characterById(id).id;
+    writeSave(save);
+    set({ save });
+  },
+  buyOutfit: (charId, outfitId) => {
+    const save = structuredClone(get().save);
+    const o = characterById(charId).outfits?.find((x) => x.id === outfitId);
+    const key = `${charId}:${outfitId}`;
+    if (!o || !save.unlockedCharacters.includes(charId) || save.unlockedOutfits.includes(key) || save.coins < o.price) return false;
+    save.coins -= o.price;
+    save.unlockedOutfits.push(key);
+    save.selectedOutfits[charId] = outfitId;
+    save.selectedCharacter = charId;
+    writeSave(save);
+    set({ save });
+    return true;
+  },
+  selectOutfit: (charId, outfitId) => {
+    const save = structuredClone(get().save);
+    if (!save.unlockedCharacters.includes(charId)) return;
+    if (outfitId !== 'base' && !save.unlockedOutfits.includes(`${charId}:${outfitId}`)) return;
+    save.selectedOutfits[charId] = outfitId;
+    save.selectedCharacter = charId;
     writeSave(save);
     set({ save });
   },
