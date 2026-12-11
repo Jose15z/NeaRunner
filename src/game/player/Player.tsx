@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { engine, useGame } from '../core/GameState';
 import { buildHumanoid } from '../characters/buildHumanoid';
 import { buildCableRig, buildMoto } from '../characters/buildVehicles';
-import { characterById, MOTO_SKINS } from '../data/characters';
+import { characterById, lookFor, MOTO_SKINS } from '../data/characters';
 import { Animator } from './PlayerAnimation';
 import { deriveAction } from './PlayerController';
 import { isTalking } from '../core/talk';
@@ -13,11 +13,12 @@ import { isTalking } from '../core/talk';
 export function Player() {
   const charId = useGame((s) => s.save.selectedCharacter);
   const motoId = useGame((s) => s.save.selectedMoto);
+  const outfitId = useGame((s) => s.save.selectedOutfits[charId]);
   const def = characterById(charId);
-  const rig = useMemo(() => buildHumanoid(def.look), [def]);
+  const rig = useMemo(() => buildHumanoid(lookFor(def, outfitId)), [def, outfitId]);
   const moto = useMemo(() => {
     const skin = MOTO_SKINS.find((m) => m.id === motoId) ?? MOTO_SKINS[0];
-    return buildMoto(skin.color, skin.accent);
+    return buildMoto(skin.color, skin.accent, skin.decal, skin.decalColor);
   }, [motoId]);
   const cable = useMemo(() => buildCableRig(), []);
   const animator = useMemo(() => new Animator(), []);

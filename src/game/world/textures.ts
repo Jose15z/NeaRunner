@@ -836,3 +836,168 @@ export function fabricSet(kind: FabricKind) {
     }),
   );
 }
+
+// ── printed patterns (shirts, moto decals) ─────────────────────────────────────
+
+const patternCache = new Map<string, THREE.Texture | null>();
+
+function drawFlower(g: Ctx, x: number, y: number, r: number, petal: string, centre: string) {
+  g.fillStyle = petal;
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2;
+    g.beginPath();
+    g.ellipse(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.5, r * 0.32, a, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = centre;
+  g.beginPath();
+  g.arc(x, y, r * 0.25, 0, Math.PI * 2);
+  g.fill();
+}
+
+/**
+ * Colour texture with a printed pattern: jersey stripes, plaid flannel, floral blouse,
+ * camouflage, tropical shirt, pinstripes — and the moto decals (flames, checker…).
+ */
+export function patternTexture(kind: string, base: string, accent: string): THREE.Texture | null {
+  const key = `${kind}|${base}|${accent}`;
+  if (patternCache.has(key)) return patternCache.get(key)!;
+  if (typeof document === 'undefined') return null;
+  const S = 256;
+  const g = canvas(S, S);
+  const rng = new Random(kind.length * 977 + base.charCodeAt(1) * 31 + accent.charCodeAt(2));
+  g.fillStyle = base;
+  g.fillRect(0, 0, S, S);
+  switch (kind) {
+    case 'jersey':
+    case 'stripes': {
+      const n = kind === 'jersey' ? 8 : 16;
+      const w = kind === 'jersey' ? S / n / 2 : 3;
+      g.fillStyle = accent;
+      for (let i = 0; i < n; i++) g.fillRect(i * (S / n), 0, w, S);
+      if (kind === 'jersey') {
+        // thin piping between the stripes and a mesh texture
+        g.fillStyle = 'rgba(255,255,255,0.25)';
+        for (let i = 0; i < n; i++) g.fillRect(i * (S / n) + w, 0, 2, S);
+        for (let y = 0; y < S; y += 4) for (let x = (y / 4) % 2 ? 0 : 2; x < S; x += 4) {
+          g.fillStyle = 'rgba(0,0,0,0.07)';
+          g.fillRect(x, y, 1.5, 1.5);
+        }
+      }
+      break;
+    }
+    case 'plaid': {
+      g.globalAlpha = 0.55;
+      g.fillStyle = accent;
+      for (let i = 0; i < 4; i++) {
+        g.fillRect(i * 64 + 10, 0, 22, S);
+        g.fillRect(0, i * 64 + 10, S, 22);
+      }
+      g.globalAlpha = 0.35;
+      g.fillStyle = '#ffffff';
+      for (let i = 0; i < 4; i++) {
+        g.fillRect(i * 64 + 44, 0, 4, S);
+        g.fillRect(0, i * 64 + 44, S, 4);
+      }
+      g.globalAlpha = 1;
+      break;
+    }
+    case 'floral':
+    case 'flowers': {
+      for (let k = 0; k < 26; k++) {
+        const x = rng.range(0, S);
+        const y = rng.range(0, S);
+        const r = rng.range(12, 24);
+        g.fillStyle = '#2f7d32';
+        g.beginPath();
+        g.ellipse(x + r * 0.6, y + r * 0.5, r * 0.45, r * 0.18, 0.6, 0, Math.PI * 2);
+        g.fill();
+        for (const [dx, dy] of [[0, 0], [S, 0], [0, S], [-S, 0], [0, -S]]) drawFlower(g, x + dx, y + dy, r, k % 3 === 0 ? '#ffffff' : accent, '#facc15');
+      }
+      break;
+    }
+    case 'camo': {
+      const cols = [accent, '#6b5b3a', '#1f2a14'];
+      for (let k = 0; k < 60; k++) {
+        g.fillStyle = cols[k % 3];
+        g.beginPath();
+        const x = rng.range(0, S);
+        const y = rng.range(0, S);
+        for (let a = 0; a < 7; a++) {
+          const ang = (a / 7) * Math.PI * 2;
+          const r = rng.range(10, 26);
+          const px = x + Math.cos(ang) * r;
+          const py = y + Math.sin(ang) * r;
+          if (a) g.lineTo(px, py);
+          else g.moveTo(px, py);
+        }
+        g.fill();
+      }
+      break;
+    }
+    case 'tropical': {
+      for (let k = 0; k < 14; k++) {
+        const x = rng.range(0, S);
+        const y = rng.range(0, S);
+        const a = rng.range(0, Math.PI * 2);
+        g.save();
+        g.translate(x, y);
+        g.rotate(a);
+        g.fillStyle = '#166534';
+        g.beginPath();
+        g.ellipse(0, 0, 34, 12, 0, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = 'rgba(255,255,255,0.35)';
+        g.lineWidth = 1.5;
+        for (let i = -3; i <= 3; i++) {
+          g.beginPath();
+          g.moveTo(i * 8, 0);
+          g.lineTo(i * 8 + 6, -10);
+          g.stroke();
+        }
+        g.restore();
+        drawFlower(g, rng.range(0, S), rng.range(0, S), rng.range(10, 18), accent, '#fff7ed');
+      }
+      break;
+    }
+    case 'flames': {
+      g.fillStyle = accent;
+      for (let k = 0; k < 7; k++) {
+        const y0 = 40 + k * 30;
+        g.beginPath();
+        g.moveTo(0, y0);
+        g.quadraticCurveTo(S * 0.45, y0 - 30, S * 0.75 + rng.range(-20, 30), y0 - 4);
+        g.quadraticCurveTo(S * 0.5, y0 + 6, 0, y0 + 22);
+        g.fill();
+      }
+      g.fillStyle = '#facc15';
+      for (let k = 0; k < 7; k++) {
+        const y0 = 46 + k * 30;
+        g.beginPath();
+        g.moveTo(0, y0);
+        g.quadraticCurveTo(S * 0.3, y0 - 14, S * 0.5, y0);
+        g.quadraticCurveTo(S * 0.3, y0 + 6, 0, y0 + 10);
+        g.fill();
+      }
+      break;
+    }
+    case 'checker': {
+      g.fillStyle = accent;
+      for (let y = 0; y < 2; y++) for (let x = 0; x < 16; x++) if ((x + y) % 2) g.fillRect(x * 16, 110 + y * 16, 16, 16);
+      break;
+    }
+    case 'tricolor': {
+      // yellow / blue / red bands, original arrangement (no emblem)
+      g.fillStyle = base;
+      g.fillRect(0, 0, S, S / 2);
+      g.fillStyle = '#1d4ed8';
+      g.fillRect(0, S / 2, S, S / 4);
+      g.fillStyle = accent;
+      g.fillRect(0, (S * 3) / 4, S, S / 4);
+      break;
+    }
+  }
+  const t = toTex(g.canvas, true);
+  patternCache.set(key, t);
+  return t;
+}

@@ -1,5 +1,21 @@
 import * as THREE from 'three';
 import { GEO, mat } from '../world/assets';
+import { patternTexture } from '../world/textures';
+import type { MotoDecal } from '../data/characters';
+
+const decalMats = new Map<string, THREE.MeshStandardMaterial>();
+/** Paint with the skin's decal printed on it (tank, side panels, tail). */
+function decalMat(color: string, decal: MotoDecal | undefined, decalColor: string | undefined) {
+  if (!decal || decal === 'none') return mat(color, { rough: 0.25, metal: 0.3 });
+  const key = `${color}|${decal}|${decalColor}`;
+  let m = decalMats.get(key);
+  if (!m) {
+    const tex = patternTexture(decal, color, decalColor ?? '#ffffff');
+    m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.25, metalness: 0.3 });
+    decalMats.set(key, m);
+  }
+  return m;
+}
 
 function m(g: THREE.Object3D, geo: THREE.BufferGeometry, color: string, s: [number, number, number], p: [number, number, number], o: Parameters<typeof mat>[1] = {}) {
   const mesh = new THREE.Mesh(geo, mat(color, o));
@@ -11,7 +27,8 @@ function m(g: THREE.Object3D, geo: THREE.BufferGeometry, color: string, s: [numb
 }
 
 /** A dual-purpose 2-stroke "DT"-style motorcycle (original design). Faces -Z. */
-export function buildMoto(color: string, accent: string) {
+export function buildMoto(color: string, accent: string, decal?: MotoDecal, decalColor?: string) {
+  const paint = decalMat(color, decal, decalColor);
   const g = new THREE.Group();
   const chrome = { metal: 0.9, rough: 0.2 } as const;
   const wheelF = new THREE.Group();
@@ -29,10 +46,16 @@ export function buildMoto(color: string, accent: string) {
   }
   // high mudguard (the trail-bike look) + tank + seat
   m(g, GEO.box, accent, [0.16, 0.04, 0.6], [0, 0.82, -0.8], { rough: 0.4 });
-  m(g, GEO.box, color, [0.34, 0.3, 0.55], [0, 0.88, -0.2], { rough: 0.25, metal: 0.3 });
+  const tank = m(g, GEO.box, color, [0.34, 0.3, 0.55], [0, 0.88, -0.2]);
+  tank.material = paint;
+  // side number panels under the seat
+  for (const sx of [-1, 1]) {
+    const panel = m(g, GEO.box, color, [0.02, 0.2, 0.36], [sx * 0.16, 0.72, 0.42]);
+    panel.material = paint;
+  }
   m(g, GEO.box, accent, [0.36, 0.06, 0.4], [0, 0.95, -0.2]);
   m(g, GEO.box, '#111', [0.28, 0.1, 0.75], [0, 0.88, 0.3], { rough: 0.8 });
-  m(g, GEO.box, color, [0.22, 0.12, 0.35], [0, 0.85, 0.75], { rough: 0.3 });
+  m(g, GEO.box, color, [0.22, 0.12, 0.35], [0, 0.85, 0.75]).material = paint;
   // frame / engine
   m(g, GEO.box, '#2a2a2a', [0.26, 0.3, 0.45], [0, 0.5, 0.0], { metal: 0.5, rough: 0.4 });
   m(g, GEO.cyl, '#3a3a3a', [0.04, 0.9, 0.04], [0.1, 0.62, -0.55], chrome).rotation.x = -0.35;
