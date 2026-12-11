@@ -24,7 +24,7 @@ export class MeshBuilder {
     rotY: number,
     scale: [number, number, number],
     color: string | THREE.Color,
-    opts: { rotX?: number; rotZ?: number; uvScale?: [number, number]; emissive?: boolean } = {},
+    opts: { rotX?: number; rotZ?: number; uvScale?: [number, number]; emissive?: boolean; atlas?: [number, number] } = {},
   ) {
     const g = geo.index ? geo.clone() : geo.clone();
     _e.set(opts.rotX ?? 0, rotY, opts.rotZ ?? 0, 'YXZ');
@@ -40,6 +40,15 @@ export class MeshBuilder {
       col[i * 3 + 2] = _c.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    // atlas quadrant offset (only facades use it; every part gets it so merging works)
+    const at = new Float32Array(n * 2);
+    if (opts.atlas) {
+      for (let i = 0; i < n; i++) {
+        at[i * 2] = opts.atlas[0];
+        at[i * 2 + 1] = opts.atlas[1];
+      }
+    }
+    g.setAttribute('atlas', new THREE.BufferAttribute(at, 2));
     if (opts.uvScale && g.attributes.uv) {
       const uv = g.attributes.uv as THREE.BufferAttribute;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * opts.uvScale[0], uv.getY(i) * opts.uvScale[1]);
@@ -61,7 +70,7 @@ export class MeshBuilder {
     y: number,
     scale: [number, number, number],
     color: string | THREE.Color,
-    opts: { rotX?: number; rotZ?: number; yaw?: number; uvScale?: [number, number]; absoluteY?: number } = {},
+    opts: { rotX?: number; rotZ?: number; yaw?: number; uvScale?: [number, number]; absoluteY?: number; atlas?: [number, number] } = {},
   ) {
     seg.sample(s, frame);
     const px = frame.x + frame.rx * x;

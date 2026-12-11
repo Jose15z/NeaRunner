@@ -503,121 +503,293 @@ export function brickSet() {
   );
 }
 
-/**
- * Stucco ("pañete") facade, 12 × 12 m: four floors × four bays. Windows vary between
- * sliding aluminium windows, iron grilles, small balconies with railings and closed
- * curtains; floor slab mouldings, AC units, rain streaks below the sills. The stucco is
- * the painted part (R mask = 1) so vertex colours tint walls but not glass or frames.
- */
-export function facadeSet() {
-  return cached('facade', () => {
-    const lit: { x: number; y: number; w: number; h: number; col: string }[] = [];
-    const set = makeSet(512, 512, 51, 2.4, (L) => {
-      const { w, h } = L;
-      const bay = w / 4;
-      const floor = h / 4;
-      rectAll(L, 0, 0, w, h, '#f1ece4', 0.5, [0.92, 1]);
-      grain(L, { cells: 7, oct: 6, seed: 17, albedo: 0.14, height: 0.07, rough: 0.06, speckle: 0.06 });
-      // floor slab mouldings
-      for (let f = 0; f < 4; f++) {
-        const y = f * floor;
-        rectAll(L, 0, y, w, 7, '#d8d2c8', 0.75, [0.85, 1]);
-        rectAll(L, 0, y + 7, w, 2, 'rgba(60,55,50,0.25)', 0.4, null);
-      }
-      for (let f = 0; f < 4; f++) {
-        for (let b = 0; b < 4; b++) {
-          const kind = L.rng.pick(['slide', 'slide', 'grille', 'balcony', 'curtain'] as const);
-          const ww = bay * L.rng.range(0.5, 0.62);
-          const wh = floor * (kind === 'balcony' ? 0.7 : 0.5);
-          const x0 = b * bay + (bay - ww) / 2;
-          const y0 = f * floor + floor * (kind === 'balcony' ? 0.18 : 0.26);
-          // rain streak below the sill
-          const st = L.albedo.createLinearGradient(0, y0 + wh, 0, y0 + wh + floor * 0.6);
-          st.addColorStop(0, 'rgba(70,62,55,0.32)');
-          st.addColorStop(1, 'rgba(70,62,55,0)');
-          L.albedo.fillStyle = st;
-          L.albedo.fillRect(x0 + 4, y0 + wh, ww - 8, floor * 0.6);
-          // recess + frame
-          rectAll(L, x0 - 4, y0 - 4, ww + 8, wh + 8, '#cfcac2', 0.3, [0.6, 0]);
-          const night = L.rng.chance(0.38);
-          const curtain = kind === 'curtain' || L.rng.chance(0.25);
-          const curtainCol = L.rng.pick(['#e9d5a1', '#c94f4f', '#5b7fb8', '#e6e6e6', '#d98ad1']);
-          const glass = L.albedo.createLinearGradient(x0, y0, x0 + ww * 0.6, y0 + wh);
-          glass.addColorStop(0, '#8fa9c2');
-          glass.addColorStop(0.45, '#3c5066');
-          glass.addColorStop(1, '#1b2531');
-          L.albedo.fillStyle = curtain ? curtainCol : glass;
-          L.albedo.fillRect(x0, y0, ww, wh);
-          if (curtain) {
-            for (let k = 0; k < ww; k += 6) {
-              L.albedo.fillStyle = 'rgba(0,0,0,0.12)';
-              L.albedo.fillRect(x0 + k, y0, 2, wh);
-            }
-          }
-          L.height.fillStyle = grey(0.18);
-          L.height.fillRect(x0, y0, ww, wh);
-          L.rough.fillStyle = roughStyle(curtain ? 0.5 : 0.08, 0);
-          L.rough.fillRect(x0, y0, ww, wh);
-          if (night) lit.push({ x: x0, y: y0, w: ww, h: wh, col: curtain ? curtainCol : L.rng.pick(['#ffd58a', '#ffe7b8', '#cfe6ff']) });
-          // aluminium mullions
-          const alu = '#b9bec4';
-          rectAll(L, x0, y0, ww, 3, alu, 0.45, [0.35, 0]);
-          rectAll(L, x0, y0 + wh - 3, ww, 3, alu, 0.45, [0.35, 0]);
-          rectAll(L, x0, y0, 3, wh, alu, 0.45, [0.35, 0]);
-          rectAll(L, x0 + ww - 3, y0, 3, wh, alu, 0.45, [0.35, 0]);
-          rectAll(L, x0 + ww / 2 - 1.5, y0, 3, wh, alu, 0.45, [0.35, 0]);
-          if (kind === 'grille') {
-            // painted iron grille ("reja") with a simple diamond motif
-            const iron = L.rng.pick(['#1d1d1d', '#f2f2f2', '#2f5d3a']);
-            for (let k = 0; k <= 8; k++) rectAll(L, x0 + (k * ww) / 8 - 1, y0 - 2, 2.2, wh + 4, iron, 0.8, [0.5, 0]);
-            rectAll(L, x0 - 2, y0 + wh * 0.5 - 1, ww + 4, 2.2, iron, 0.8, [0.5, 0]);
-            L.albedo.strokeStyle = iron;
-            L.height.strokeStyle = grey(0.8);
-            for (const g of [L.albedo, L.height]) {
-              g.lineWidth = 1.6;
-              g.beginPath();
-              for (let k = 0; k < 4; k++) {
-                const cx = x0 + ((k + 0.5) * ww) / 4;
-                const cy = y0 + wh * 0.25;
-                g.moveTo(cx, cy - 8);
-                g.lineTo(cx + 8, cy);
-                g.lineTo(cx, cy + 8);
-                g.lineTo(cx - 8, cy);
-                g.closePath();
-              }
-              g.stroke();
-            }
-          }
-          if (kind === 'balcony') {
-            const ry = y0 + wh * 0.55;
-            rectAll(L, x0 - 8, y0 + wh, ww + 16, 6, '#d6d0c6', 0.85, [0.85, 1]);
-            rectAll(L, x0 - 8, ry, ww + 16, 3, '#2b2b2b', 0.85, [0.45, 0]);
-            for (let k = 0; k <= 14; k++) rectAll(L, x0 - 8 + (k * (ww + 16)) / 14, ry, 1.6, wh * 0.45, '#2b2b2b', 0.82, [0.45, 0]);
-            // a potted plant
-            if (L.rng.chance(0.6)) {
-              L.albedo.fillStyle = '#3f7d3a';
-              L.albedo.beginPath();
-              L.albedo.ellipse(x0 + ww * 0.2, ry - 6, 9, 10, 0, 0, Math.PI * 2);
-              L.albedo.fill();
-            }
-          } else {
-            rectAll(L, x0 - 6, y0 + wh + 3, ww + 12, 5, '#e2ddd4', 0.82, [0.85, 1]); // sill
-          }
-          // split AC unit on a few windows
-          if (L.rng.chance(0.14)) {
-            const ax = x0 + ww + 6;
-            const ay = y0 + wh * 0.5;
-            rectAll(L, ax, ay, 26, 18, '#dadcdf', 0.85, [0.5, 0]);
-            for (let k = 0; k < 5; k++) rectAll(L, ax + 3, ay + 3 + k * 3, 20, 1, '#8d9297', 0.75, null);
-          }
+type Lit = { x: number; y: number; w: number; h: number; col: string };
+
+/** Run `fn` with all three layers translated to (ox, oy) and clipped to a 512² quadrant. */
+function inQuadrant(L: Layers, ox: number, oy: number, fn: () => void) {
+  for (const g of [L.albedo, L.height, L.rough]) {
+    g.save();
+    g.translate(ox, oy);
+    g.beginPath();
+    g.rect(0, 0, 512, 512);
+    g.clip();
+  }
+  fn();
+  for (const g of [L.albedo, L.height, L.rough]) g.restore();
+}
+
+function glassFill(L: Layers, x: number, y: number, w: number, h: number, dark = 1) {
+  const glass = L.albedo.createLinearGradient(x, y, x + w * 0.6, y + h);
+  glass.addColorStop(0, dark < 1 ? '#a9c0d4' : '#8fa9c2');
+  glass.addColorStop(0.45, '#3c5066');
+  glass.addColorStop(1, '#1b2531');
+  L.albedo.fillStyle = glass;
+  L.albedo.fillRect(x, y, w, h);
+  L.height.fillStyle = grey(0.2);
+  L.height.fillRect(x, y, w, h);
+  L.rough.fillStyle = roughStyle(0.08, 0);
+  L.rough.fillRect(x, y, w, h);
+}
+
+/** Painted stucco ("pañete") apartment block: aluminium windows, grilles, balconies, AC units. */
+function paintStucco(L: Layers, lit: Lit[], ox: number, oy: number) {
+  const w = 512;
+  const h = 512;
+  const bay = w / 4;
+  const floor = h / 4;
+  rectAll(L, 0, 0, w, h, '#f1ece4', 0.5, [0.92, 1]);
+  for (let f = 0; f < 4; f++) {
+    const y = f * floor;
+    rectAll(L, 0, y, w, 7, '#d8d2c8', 0.75, [0.85, 1]);
+    rectAll(L, 0, y + 7, w, 2, 'rgba(60,55,50,0.25)', 0.4, null);
+  }
+  for (let f = 0; f < 4; f++) {
+    for (let b = 0; b < 4; b++) {
+      const kind = L.rng.pick(['slide', 'slide', 'grille', 'balcony', 'curtain'] as const);
+      const ww = bay * L.rng.range(0.5, 0.62);
+      const wh = floor * (kind === 'balcony' ? 0.7 : 0.5);
+      const x0 = b * bay + (bay - ww) / 2;
+      const y0 = f * floor + floor * (kind === 'balcony' ? 0.18 : 0.26);
+      const st = L.albedo.createLinearGradient(0, y0 + wh, 0, y0 + wh + floor * 0.6);
+      st.addColorStop(0, 'rgba(70,62,55,0.32)');
+      st.addColorStop(1, 'rgba(70,62,55,0)');
+      L.albedo.fillStyle = st;
+      L.albedo.fillRect(x0 + 4, y0 + wh, ww - 8, floor * 0.6);
+      rectAll(L, x0 - 4, y0 - 4, ww + 8, wh + 8, '#cfcac2', 0.3, [0.6, 0]);
+      const night = L.rng.chance(0.38);
+      const curtain = kind === 'curtain' || L.rng.chance(0.25);
+      const curtainCol = L.rng.pick(['#e9d5a1', '#c94f4f', '#5b7fb8', '#e6e6e6', '#d98ad1']);
+      glassFill(L, x0, y0, ww, wh);
+      if (curtain) {
+        rectAll(L, x0, y0, ww, wh, curtainCol, null, [0.5, 0]);
+        for (let k = 0; k < ww; k += 6) {
+          L.albedo.fillStyle = 'rgba(0,0,0,0.12)';
+          L.albedo.fillRect(x0 + k, y0, 2, wh);
         }
       }
+      if (night) lit.push({ x: ox + x0, y: oy + y0, w: ww, h: wh, col: curtain ? curtainCol : L.rng.pick(['#ffd58a', '#ffe7b8', '#cfe6ff']) });
+      const alu = '#b9bec4';
+      rectAll(L, x0, y0, ww, 3, alu, 0.45, [0.35, 0]);
+      rectAll(L, x0, y0 + wh - 3, ww, 3, alu, 0.45, [0.35, 0]);
+      rectAll(L, x0, y0, 3, wh, alu, 0.45, [0.35, 0]);
+      rectAll(L, x0 + ww - 3, y0, 3, wh, alu, 0.45, [0.35, 0]);
+      rectAll(L, x0 + ww / 2 - 1.5, y0, 3, wh, alu, 0.45, [0.35, 0]);
+      if (kind === 'grille') {
+        const iron = L.rng.pick(['#1d1d1d', '#f2f2f2', '#2f5d3a']);
+        for (let k = 0; k <= 8; k++) rectAll(L, x0 + (k * ww) / 8 - 1, y0 - 2, 2.2, wh + 4, iron, 0.8, [0.5, 0]);
+        rectAll(L, x0 - 2, y0 + wh * 0.5 - 1, ww + 4, 2.2, iron, 0.8, [0.5, 0]);
+        L.albedo.strokeStyle = iron;
+        L.height.strokeStyle = grey(0.8);
+        for (const g of [L.albedo, L.height]) {
+          g.lineWidth = 1.6;
+          g.beginPath();
+          for (let k = 0; k < 4; k++) {
+            const cx = x0 + ((k + 0.5) * ww) / 4;
+            const cy = y0 + wh * 0.25;
+            g.moveTo(cx, cy - 8);
+            g.lineTo(cx + 8, cy);
+            g.lineTo(cx, cy + 8);
+            g.lineTo(cx - 8, cy);
+            g.closePath();
+          }
+          g.stroke();
+        }
+      }
+      if (kind === 'balcony') {
+        const ry = y0 + wh * 0.55;
+        rectAll(L, x0 - 8, y0 + wh, ww + 16, 6, '#d6d0c6', 0.85, [0.85, 1]);
+        rectAll(L, x0 - 8, ry, ww + 16, 3, '#2b2b2b', 0.85, [0.45, 0]);
+        for (let k = 0; k <= 14; k++) rectAll(L, x0 - 8 + (k * (ww + 16)) / 14, ry, 1.6, wh * 0.45, '#2b2b2b', 0.82, [0.45, 0]);
+        if (L.rng.chance(0.6)) {
+          L.albedo.fillStyle = '#3f7d3a';
+          L.albedo.beginPath();
+          L.albedo.ellipse(x0 + ww * 0.2, ry - 6, 9, 10, 0, 0, Math.PI * 2);
+          L.albedo.fill();
+        }
+      } else {
+        rectAll(L, x0 - 6, y0 + wh + 3, ww + 12, 5, '#e2ddd4', 0.82, [0.85, 1]);
+      }
+      if (L.rng.chance(0.14)) {
+        const ax = x0 + ww + 6;
+        const ay = y0 + wh * 0.5;
+        rectAll(L, ax, ay, 26, 18, '#dadcdf', 0.85, [0.5, 0]);
+        for (let k = 0; k < 5; k++) rectAll(L, ax + 3, ay + 3 + k * 3, 20, 1, '#8d9297', 0.75, null);
+      }
+    }
+  }
+}
+
+/**
+ * Face-brick apartment block, the Laureles / Estadio look: small dark-red bricks in
+ * stretcher bond, white concrete floor bands, wide ribbon windows with white frames and
+ * glass balcony fronts. Not tinted by the building colour (natural brick).
+ */
+function paintFaceBrick(L: Layers, lit: Lit[], ox: number, oy: number) {
+  const w = 512;
+  const floor = 128;
+  rectAll(L, 0, 0, w, 512, '#9c938a', 0.32, [0.92, 0]);
+  const bw = 0.24 * (512 / 12);
+  const bh = 0.075 * (512 / 12);
+  for (let r = 0; r < 512 / bh + 1; r++) {
+    const off = (r % 2) * (bw / 2);
+    for (let c = -1; c < w / bw + 1; c++) {
+      const v = L.rng.range(0.82, 1.1);
+      rectAll(L, c * bw + off + 0.6, r * bh + 0.6, bw - 1.2, bh - 1.2, `rgb(${(150 * v) | 0},${(66 * v) | 0},${(44 * v) | 0})`, 0.6, [0.9, 0]);
+    }
+  }
+  for (let f = 0; f < 4; f++) {
+    const y = f * floor;
+    rectAll(L, 0, y, w, 12, '#ecebe6', 0.8, [0.85, 0]);
+    rectAll(L, 0, y + 12, w, 2, 'rgba(0,0,0,0.25)', 0.4, null);
+    // ribbon window across two bays, with a glass balcony on alternate floors
+    for (const half of [0, 1]) {
+      const x0 = half * 256 + 26;
+      const ww = 204;
+      const y0 = y + 34;
+      const wh = 62;
+      rectAll(L, x0 - 5, y0 - 5, ww + 10, wh + 10, '#f4f4f2', 0.55, [0.5, 0]);
+      glassFill(L, x0, y0, ww, wh);
+      for (let k = 1; k < 4; k++) rectAll(L, x0 + (k * ww) / 4 - 2, y0, 4, wh, '#f4f4f2', 0.55, [0.5, 0]);
+      if (L.rng.chance(0.35)) lit.push({ x: ox + x0, y: oy + y0, w: ww, h: wh, col: L.rng.pick(['#ffe2a8', '#fff1d0', '#d6e9ff']) });
+      if ((f + half) % 2 === 0) {
+        L.albedo.fillStyle = 'rgba(160,200,220,0.45)';
+        L.albedo.fillRect(x0 - 10, y0 + wh * 0.45, ww + 20, wh * 0.55 + 14);
+        rectAll(L, x0 - 10, y0 + wh * 0.45, ww + 20, 3, '#d1d5db', 0.85, [0.3, 0]);
+        L.rough.fillStyle = roughStyle(0.1, 0);
+        L.rough.fillRect(x0 - 10, y0 + wh * 0.45, ww + 20, wh * 0.55 + 14);
+      }
+    }
+  }
+}
+
+/**
+ * Republican-era house front (Centro, Prado, Ayacucho): tall wooden doors and windows
+ * with louvred shutters, moulded cornices and pilasters, small wrought-iron balconies.
+ * The stucco takes the building colour; wood and iron keep their own.
+ */
+function paintColonial(L: Layers, lit: Lit[], ox: number, oy: number) {
+  const w = 512;
+  const floor = 256; // two tall floors of ~6 m
+  rectAll(L, 0, 0, w, 512, '#f4efe6', 0.5, [0.92, 1]);
+  for (let f = 0; f < 2; f++) {
+    const y = f * floor;
+    // cornice with dentils
+    rectAll(L, 0, y, w, 18, '#e7e1d6', 0.85, [0.88, 1]);
+    rectAll(L, 0, y + 18, w, 4, 'rgba(0,0,0,0.28)', 0.3, null);
+    for (let x = 4; x < w; x += 14) rectAll(L, x, y + 22, 7, 7, '#ebe5da', 0.75, [0.88, 1]);
+    rectAll(L, 0, y + floor - 22, w, 10, '#e2dcd0', 0.7, [0.88, 1]); // sill band
+    // pilasters
+    for (let x = 0; x < w; x += 128) rectAll(L, x, y + 30, 14, floor - 52, '#ebe6dc', 0.68, [0.9, 1]);
+    const wood = L.rng.pick(['#2f5d3a', '#6b3f1d', '#1e3a5f', '#7a2e2e']);
+    for (let b = 0; b < 4; b++) {
+      const x0 = b * 128 + 36;
+      const ww = 62;
+      const y0 = y + 54;
+      const wh = floor - 96;
+      // moulded frame
+      rectAll(L, x0 - 9, y0 - 12, ww + 18, wh + 14, '#e9e3d8', 0.72, [0.85, 1]);
+      rectAll(L, x0 - 14, y0 - 22, ww + 28, 10, '#e3ddd1', 0.82, [0.85, 1]);
+      const open = L.rng.chance(0.35);
+      if (open) {
+        glassFill(L, x0, y0, ww, wh);
+        rectAll(L, x0 - 24, y0, 22, wh, wood, 0.7, [0.6, 0]);
+        rectAll(L, x0 + ww + 2, y0, 22, wh, wood, 0.7, [0.6, 0]);
+        if (L.rng.chance(0.6)) lit.push({ x: ox + x0, y: oy + y0, w: ww, h: wh, col: '#ffcf87' });
+      } else {
+        rectAll(L, x0, y0, ww, wh, wood, 0.45, [0.6, 0]);
+        // louvres
+        for (let k = 6; k < wh - 4; k += 7) {
+          rectAll(L, x0 + 4, y0 + k, ww - 8, 3, 'rgba(0,0,0,0.35)', 0.35, null);
+          rectAll(L, x0 + 4, y0 + k - 2, ww - 8, 2, 'rgba(255,255,255,0.12)', 0.6, null);
+        }
+        rectAll(L, x0 + ww / 2 - 1.5, y0, 3, wh, 'rgba(0,0,0,0.4)', 0.4, null);
+      }
+      if (f === 1 || L.rng.chance(0.4)) {
+        // wrought-iron balcony
+        const by = y0 + wh * 0.62;
+        rectAll(L, x0 - 16, y0 + wh - 2, ww + 32, 7, '#cfc8bb', 0.9, [0.85, 1]);
+        rectAll(L, x0 - 16, by, ww + 32, 3, '#161616', 0.85, [0.45, 0]);
+        for (let k = 0; k <= 12; k++) rectAll(L, x0 - 16 + (k * (ww + 32)) / 12, by, 1.8, wh * 0.38, '#161616', 0.85, [0.45, 0]);
+        L.albedo.strokeStyle = '#161616';
+        L.albedo.lineWidth = 1.4;
+        for (let k = 0; k < 4; k++) {
+          L.albedo.beginPath();
+          L.albedo.arc(x0 - 6 + k * ((ww + 12) / 3), by + wh * 0.19, 6, 0, Math.PI * 2);
+          L.albedo.stroke();
+        }
+      }
+    }
+  }
+  // damp and soot near the bottom of each floor
+  for (let f = 0; f < 2; f++) {
+    const grd = L.albedo.createLinearGradient(0, (f + 1) * floor, 0, (f + 1) * floor - 60);
+    grd.addColorStop(0, 'rgba(80,70,60,0.28)');
+    grd.addColorStop(1, 'rgba(80,70,60,0)');
+    L.albedo.fillStyle = grd;
+    L.albedo.fillRect(0, (f + 1) * floor - 60, w, 60);
+  }
+}
+
+/** Modern El Poblado tower: glass curtain wall with spandrel bands and slim mullions. */
+function paintCurtainWall(L: Layers, lit: Lit[], ox: number, oy: number) {
+  const w = 512;
+  const floor = 128;
+  rectAll(L, 0, 0, w, 512, '#e8e6e1', 0.5, [0.6, 1]);
+  for (let f = 0; f < 4; f++) {
+    const y = f * floor;
+    rectAll(L, 0, y, w, 26, '#e4e2dc', 0.6, [0.55, 1]);
+    rectAll(L, 0, y + 26, w, 2, 'rgba(0,0,0,0.3)', 0.4, null);
+    const y0 = y + 28;
+    const wh = floor - 28;
+    const sky = L.albedo.createLinearGradient(0, y0, w, y0 + wh);
+    sky.addColorStop(0, '#9fb9cf');
+    sky.addColorStop(0.35, '#4d6c87');
+    sky.addColorStop(0.7, '#2a3e52');
+    sky.addColorStop(1, '#5d7c96');
+    L.albedo.fillStyle = sky;
+    L.albedo.fillRect(0, y0, w, wh);
+    L.height.fillStyle = grey(0.35);
+    L.height.fillRect(0, y0, w, wh);
+    L.rough.fillStyle = roughStyle(0.05, 0);
+    L.rough.fillRect(0, y0, w, wh);
+    for (let x = 0; x < w; x += 64) {
+      rectAll(L, x, y0, 4, wh, '#9aa3ab', 0.6, [0.3, 0]);
+      if (L.rng.chance(0.3)) lit.push({ x: ox + x + 4, y: oy + y0, w: 60, h: wh, col: L.rng.pick(['#fff1d0', '#e6f0ff']) });
+      if (L.rng.chance(0.2)) {
+        // blinds half drawn
+        L.albedo.fillStyle = 'rgba(230,225,215,0.75)';
+        L.albedo.fillRect(x + 4, y0, 60, wh * L.rng.range(0.2, 0.6));
+      }
+    }
+    rectAll(L, 0, y0 + wh * 0.5, w, 3, '#9aa3ab', 0.6, [0.3, 0]);
+  }
+}
+
+export const FACADE_STYLES = { stucco: 0, faceBrick: 1, colonial: 2, curtain: 3 } as const;
+export type FacadeStyle = keyof typeof FACADE_STYLES;
+
+/**
+ * Facade atlas, 2 × 2 styles of 12 × 12 m each: painted stucco block, face brick,
+ * republican house front and glass curtain wall. Sampled with `atlasMaterial`, which
+ * tiles inside the chosen quadrant. R channel of the rough map = paint mask.
+ */
+export function facadeSet() {
+  return cached('facade-atlas', () => {
+    const lit: Lit[] = [];
+    const painters = [paintStucco, paintFaceBrick, paintColonial, paintCurtainWall];
+    const set = makeSet(1024, 1024, 51, 2.4, (L) => {
+      painters.forEach((paint, i) => {
+        const ox = (i % 2) * 512;
+        const oy = Math.floor(i / 2) * 512;
+        inQuadrant(L, ox, oy, () => paint(L, lit, ox, oy));
+      });
+      grain(L, { cells: 14, oct: 6, seed: 17, albedo: 0.12, height: 0.06, rough: 0.05, speckle: 0.05 });
     });
     if (set) {
-      // matching emissive map with only the lit windows
-      const e = canvas(Math.round(512 * texScale), Math.round(512 * texScale));
+      const size = Math.round(1024 * texScale);
+      const e = canvas(size, size);
       e.fillStyle = '#000';
-      e.fillRect(0, 0, e.canvas.width, e.canvas.height);
+      e.fillRect(0, 0, size, size);
       e.setTransform(texScale, 0, 0, texScale, 0, 0);
       for (const l of lit) {
         e.fillStyle = l.col;
@@ -627,6 +799,12 @@ export function facadeSet() {
     }
     return set;
   });
+}
+
+/** UV offset of a style's quadrant in the atlas (canvas row 0 is the top = v 0.5..1). */
+export function facadeAtlasOffset(style: FacadeStyle): [number, number] {
+  const i = FACADE_STYLES[style];
+  return [(i % 2) * 0.5, 0.5 - Math.floor(i / 2) * 0.5];
 }
 
 /** Ballast and concrete sleepers with three pairs of polished steel rails (one per lane). */
@@ -745,23 +923,40 @@ export function grassSet() {
   );
 }
 
+const ATLAS_K = '0.492';
+function atlasChunk(chunk: string) {
+  return chunk.replace(/texture2D\( (\w+), (v\w+Uv) \)/g, `textureGrad( $1, atlasUv( $2 ), dFdx( $2 ) * ${ATLAS_K}, dFdy( $2 ) * ${ATLAS_K} )`);
+}
+
 /**
  * Make vertex colours tint only where the rough map's R channel says so (the paint mask),
- * so glass, aluminium and iron keep their own colour on tinted facades and vehicles.
+ * so glass, aluminium and iron keep their own colour on tinted facades. With `atlas`, the
+ * geometry's `atlas` attribute picks a 2 × 2 atlas quadrant and the UVs tile inside it.
  */
-export function usePaintMask(m: THREE.MeshStandardMaterial) {
+export function usePaintMask(m: THREE.MeshStandardMaterial, atlas = false) {
   m.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <color_fragment>',
-      `#if defined( USE_COLOR ) && defined( USE_ROUGHNESSMAP )
+    const paint = `#if defined( USE_COLOR ) && defined( USE_ROUGHNESSMAP )
         float paintMask = texture2D( roughnessMap, vRoughnessMapUv ).r;
         diffuseColor.rgb *= mix( vec3( 1.0 ), vColor.rgb, paintMask );
       #elif defined( USE_COLOR )
         diffuseColor.rgb *= vColor.rgb;
-      #endif`,
-    );
+      #endif`;
+    let fs = shader.fragmentShader.replace('#include <color_fragment>', atlas ? atlasChunk(paint) : paint);
+    if (atlas) {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec2 atlas;\nvarying vec2 vAtlas;')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvAtlas = atlas;');
+      fs = fs.replace(
+        '#include <common>',
+        `#include <common>\nvarying vec2 vAtlas;\nvec2 atlasUv( vec2 uv ) { return vAtlas + 0.004 + fract( uv ) * ${ATLAS_K}; }`,
+      );
+      for (const name of ['map_fragment', 'roughnessmap_fragment', 'normal_fragment_maps', 'emissivemap_fragment'] as const) {
+        fs = fs.replace(`#include <${name}>`, atlasChunk(THREE.ShaderChunk[name]));
+      }
+    }
+    shader.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => 'paintmask';
+  m.customProgramCacheKey = () => (atlas ? 'paintmask-atlas' : 'paintmask');
   return m;
 }
 

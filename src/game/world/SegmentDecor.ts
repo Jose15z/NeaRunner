@@ -3,6 +3,7 @@ import { CONFIG } from '../core/GameConfig';
 import { Random } from '../core/Random';
 import { ZONES, type ZoneDef } from '../data/levels';
 import { GEO } from './assets';
+import { facadeAtlasOffset, type FacadeStyle } from './textures';
 import { MeshBuilder, buildStrip, buildWall } from './MeshBuilder';
 import { makeFrame, type TrackSegment } from './TrackSegment';
 
@@ -164,7 +165,7 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
         seg.sample(L, frame);
         const px = frame.x + frame.fx * (wallS - L) + frame.rx * x;
         const pz = frame.z + frame.fz * (wallS - L) + frame.rz * x;
-        facades.add(GEO.box, [px, frame.y + h / 2, pz], frame.heading, [6.5, h, 6], rng.pick(zone.facades), { uvScale: [0.5, h / 12] });
+        facades.add(GEO.box, [px, frame.y + h / 2, pz], frame.heading, [6.5, h, 6], rng.pick(zone.facades), { uvScale: [0.5, h / 12], atlas: facadeAtlasOffset('stucco') });
       }
       seg.sample(L, frame);
       const gx = frame.x + frame.fx * (2 * CONFIG.turnRadius - 3.1);
@@ -247,6 +248,19 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
   };
 }
 
+const STYLE_WEIGHTS: Partial<Record<string, [FacadeStyle, number][]>> = {
+  centro: [['stucco', 0.45], ['colonial', 0.35], ['faceBrick', 0.2]],
+  metro: [['stucco', 0.55], ['faceBrick', 0.45]],
+  tranvia: [['colonial', 0.6], ['stucco', 0.4]],
+  poblado: [['curtain', 0.5], ['faceBrick', 0.35], ['stucco', 0.15]],
+};
+
+/** Facade style for a building in this zone, from real street mixes of each area. */
+function pickStyle(zone: ZoneDef, rng: Random): FacadeStyle {
+  const w = STYLE_WEIGHTS[zone.id];
+  return w ? rng.weighted(w) : 'stucco';
+}
+
 function pushGeo(b: MeshBuilder, g: THREE.BufferGeometry, color: string | THREE.Color, _flip = false) {
   b.add(g, [0, 0, 0], 0, [1, 1, 1], color);
   g.dispose();
@@ -267,14 +281,27 @@ function addBuilding(
 ) {
   const x = sgn * (EDGE + 0.6 + depth / 2);
   const color = rng.pick(zone.facades);
+  const style = pickStyle(zone, rng);
+  // republican house fronts are low (two tall floors); towers get the glass wall
+  if (style === 'colonial') height = Math.min(height, 10.5);
+  if (style === 'curtain') height = Math.max(height, 14);
   facades.addLocal(seg, GEO.box, s, x, height / 2 - 1.5, [depth, height + 3, width], color, {
     uvScale: [width / 12, (height + 3) / 12],
+    atlas: facadeAtlasOffset(style),
   });
-  // roof slab / water tanks
-  props.addLocal(seg, GEO.box, s, x, height + 1.5 + 0.15, [depth + 0.4, 0.3, width + 0.4], rng.pick(zone.roofs));
-  // parapet around the roof terrace
-  props.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.65), height + 1.95, [0.15, 0.6, width + 0.3], shade(color, 0.92));
-  roofClutter(props, seg, s, x, height + 1.65, width, depth, rng);
+  // roof slab
+  if (style !== 'colonial') props.addLocal(seg, GEO.box, s, x, height + 1.5 + 0.15, [depth + 0.4, 0.3, width + 0.4], rng.pick(zone.roofs));
+  if (style === 'colonial') {
+    // clay-tile roof with the wide eave ("alero") over the sidewalk and wooden brackets
+    const top = height + 1.5;
+    props.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.2 + depth * 0.25), top + 0.55, [depth * 0.5 + 1.6, 0.16, width + 0.4], '#a4502c', { rotZ: sgn * 0.32 });
+    props.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.6 + depth * 0.75), top + 0.55, [depth * 0.5 + 0.4, 0.16, width + 0.4], '#93462a', { rotZ: -sgn * 0.32 });
+    for (let k = 0; k < 7; k++) props.addLocal(seg, GEO.box, s - width / 2 + 0.6 + k * ((width - 1.2) / 6), sgn * (EDGE - 0.1), top - 0.05, [1.3, 0.1, 0.1], '#5a3a22');
+  } else {
+    // parapet around the roof terrace
+    props.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.65), height + 1.95, [0.15, 0.6, width + 0.3], shade(color, 0.92));
+    roofClutter(props, seg, s, x, height + 1.65, width, depth, rng);
+  }
   // ground floor: shop front with a rolling steel shutter or a lit display window
   const shop = rng.pick(['#ff5d5d', '#ffd23f', '#3ec1d3', '#7ed957', '#ff8a3d', '#ffffff']);
   props.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.62), 1.4, [0.1, 2.8, width * 0.96], shade(color, 0.8));
@@ -318,7 +345,7 @@ function hillsideHouses(
     const painted = zone.id === 'comuna13' || rng.chance(0.25);
     const ss = s + rng.range(-1, 1) + r * 1.3;
     if (painted) {
-      facades.addLocal(seg, GEO.box, ss, x, lift + h / 2, [depth, h, width * 0.95], rng.pick(zone.facades), { uvScale: [width / 12, h / 12] });
+      facades.addLocal(seg, GEO.box, ss, x, lift + h / 2, [depth, h, width * 0.95], rng.pick(zone.facades), { uvScale: [width / 12, h / 12], atlas: facadeAtlasOffset('stucco') });
     } else {
       walls.addLocal(seg, GEO.box, ss, x, lift + h / 2, [depth, h, width * 0.95], rng.pick(['#ffffff', '#f3e1d2', '#ffe8d6']), { uvScale: [width / 8, h / 8] });
     }

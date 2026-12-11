@@ -24,7 +24,7 @@ function create() {
     props: new THREE.MeshStandardMaterial({ ...vc, ...pbr(wearSet(), 0.6) }),
     sidewalk: new THREE.MeshStandardMaterial({ ...vc, ...pbr(sidewalkSet()) }),
     concrete: new THREE.MeshStandardMaterial({ ...vc, ...pbr(concreteSet()) }),
-    facadeDay: usePaintMask(new THREE.MeshStandardMaterial({ ...vc, ...pbr(facade) })),
+    facadeDay: usePaintMask(new THREE.MeshStandardMaterial({ ...vc, ...pbr(facade) }), true),
     facadeNight: usePaintMask(
       new THREE.MeshStandardMaterial({
         ...vc,
@@ -33,6 +33,7 @@ function create() {
         emissive: new THREE.Color('#ffffff'),
         emissiveIntensity: 1.4,
       }),
+      true,
     ),
     brick: new THREE.MeshStandardMaterial({ ...vc, ...pbr(brickSet()) }),
     graffiti: new THREE.MeshStandardMaterial({ ...vc, map: graffitiTexture(), roughness: 0.8 }),
