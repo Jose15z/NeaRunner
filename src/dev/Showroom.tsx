@@ -1,0 +1,73 @@
+import { useMemo } from 'react';
+import { Canvas } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
+import * as THREE from 'three';
+import { createObstacle } from '../game/obstacles/ObstacleFactory';
+import { buildObstacleModel } from '../game/obstacles/ObstacleModels';
+import { OBSTACLES } from '../game/data/obstacles';
+import { buildHumanoid } from '../game/characters/buildHumanoid';
+import { CHARACTERS, COBRADORA } from '../game/data/characters';
+import { buildMoto as buildPlayerMoto } from '../game/characters/buildVehicles';
+import { asphaltSet } from '../game/world/textures';
+
+/** Dev-only turntable of every obstacle, vehicle and character (open with ?showroom). */
+function Lineup({ only }: { only: string | null }) {
+  const group = useMemo(() => {
+    const g = new THREE.Group();
+    let x = 0;
+    for (const id of Object.keys(OBSTACLES).filter((k) => !only || k === only)) {
+      const o = createObstacle(id, 0, 1, 1);
+      const m = buildObstacleModel(o);
+      m.position.set(x, 0, 0);
+      g.add(m);
+      x += Math.max(3, o.halfW * 2 + 2);
+    }
+    let cx = 0;
+    for (const c of only && only !== 'chars' ? [] : [...CHARACTERS, COBRADORA]) {
+      const rig = buildHumanoid(c.look);
+      rig.root.position.set(cx, 0, 14);
+      rig.root.rotation.y = Math.PI;
+      g.add(rig.root);
+      cx += 2;
+    }
+    if (!only || only === 'chars') {
+      const moto = buildPlayerMoto('#d62828', '#ffd23f').group;
+      moto.position.set(cx + 1, 0, 14);
+      moto.rotation.y = Math.PI;
+      g.add(moto);
+    }
+    return g;
+  }, [only]);
+  const ground = useMemo(() => {
+    const s = asphaltSet();
+    const m = new THREE.MeshStandardMaterial({ map: s?.map, normalMap: s?.normalMap, roughnessMap: s?.roughnessMap });
+    for (const t of [s?.map, s?.normalMap, s?.roughnessMap]) t?.repeat.set(16, 4);
+    return m;
+  }, []);
+  return (
+    <>
+      <primitive object={group} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[60, 0, 6]} material={ground} receiveShadow>
+        <planeGeometry args={[140, 40]} />
+      </mesh>
+    </>
+  );
+}
+
+export function Showroom() {
+  const q = new URLSearchParams(location.search);
+  const only = q.get('showroom') || null;
+  const yaw = Number(q.get('yaw') ?? 0.6);
+  const dist = Number(q.get('dist') ?? 9);
+  const tx = only === 'chars' ? 7 : 0;
+  const tz = only === 'chars' ? 14 : 0;
+  const cam: [number, number, number] = [tx + Math.sin(yaw) * dist, dist * 0.35, tz - Math.cos(yaw) * dist];
+  return (
+    <Canvas shadows camera={{ position: cam, fov: 45 }} style={{ position: 'fixed', inset: 0, background: '#9ec5e8' }}>
+      <hemisphereLight args={['#dfefff', '#6b5a45', 1.1]} />
+      <directionalLight position={[20, 30, -15]} intensity={2.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-80} shadow-camera-right={80} shadow-camera-top={40} shadow-camera-bottom={-40} />
+      <Lineup only={only} />
+      <OrbitControls target={[tx, 1, tz]} makeDefault />
+    </Canvas>
+  );
+}
