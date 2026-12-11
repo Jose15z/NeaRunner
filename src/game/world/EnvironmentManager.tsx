@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { grassSet } from './textures';
+
+const GROUND_SIZE = 900;
+const GROUND_REPEAT = 150;
 import { engine, useGame } from '../core/GameState';
 import { ZONES, type ZoneDef } from '../data/levels';
 import { Random } from '../core/Random';
@@ -101,7 +105,17 @@ export function EnvironmentManager() {
 
   const mountainGeo = useMemo(() => buildMountains(), []);
   const mountainMat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false, flatShading: true, side: THREE.DoubleSide }), []);
-  const groundMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#6d8b4f', roughness: 1 }), []);
+  const groundMat = useMemo(() => {
+    const g = grassSet();
+    const m = new THREE.MeshStandardMaterial({ color: '#6d8b4f', roughness: 1 });
+    if (g) {
+      for (const t of [g.map, g.normalMap, g.roughnessMap]) t.repeat.set(GROUND_REPEAT, GROUND_REPEAT);
+      m.map = g.map;
+      m.normalMap = g.normalMap;
+      m.roughnessMap = g.roughnessMap;
+    }
+    return m;
+  }, []);
 
   useEffect(() => {
     scene.fog = new THREE.Fog('#f3cfa2', 70, 230);
@@ -144,6 +158,12 @@ export function EnvironmentManager() {
     mountainMat.color.copy(L.mountain).lerp(L.skyHorizon, 0.35).multiplyScalar(1.6);
 
     ground.current.position.set(p.x, -1.55, p.z);
+    // keep the grass texture locked to the world while the ground plane follows the player
+    if (groundMat.map) {
+      const ox = (p.x / GROUND_SIZE) * GROUND_REPEAT;
+      const oy = (-p.z / GROUND_SIZE) * GROUND_REPEAT;
+      for (const t of [groundMat.map, groundMat.normalMap, groundMat.roughnessMap]) t?.offset.set(ox, oy);
+    }
     groundMat.color.copy(L.mountain).multiplyScalar(0.9);
 
     // sun follows the player so the shadow map always covers the action
@@ -185,7 +205,7 @@ export function EnvironmentManager() {
         <mesh geometry={mountainGeo} material={mountainMat} />
       </group>
       <mesh ref={ground} rotation={[-Math.PI / 2, 0, 0]} material={groundMat} receiveShadow>
-        <planeGeometry args={[900, 900]} />
+        <planeGeometry args={[GROUND_SIZE, GROUND_SIZE]} />
       </mesh>
     </>
   );

@@ -9,7 +9,8 @@ import { makeFrame, type TrackSegment } from './TrackSegment';
 export interface DecorGeometry {
   road: THREE.BufferGeometry;
   roadKind: 'asphalt' | 'rails' | 'stairs';
-  sidewalk: THREE.BufferGeometry | null; // vertex coloured
+  sidewalk: THREE.BufferGeometry | null; // vertex coloured, sidewalk tiles
+  concrete: THREE.BufferGeometry | null; // vertex coloured, cast concrete (curbs, walls, viaduct)
   walls: THREE.BufferGeometry | null; // vertex coloured, brick texture
   facades: THREE.BufferGeometry | null; // vertex coloured, windows texture
   graffiti: THREE.BufferGeometry | null;
@@ -45,9 +46,10 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
 
   const railsZone = seg.kind === 'metro';
   const roadKind: DecorGeometry['roadKind'] = seg.kind === 'stairs' ? 'stairs' : railsZone ? 'rails' : 'asphalt';
-  const road = buildStrip(seg, -RH, RH, 0, roadKind === 'stairs' ? 4 : 12);
+  const road = buildStrip(seg, -RH, RH, 0, roadKind === 'stairs' ? 4 : roadKind === 'rails' ? 12 : 24);
 
   const side = new MeshBuilder();
+  const concrete = new MeshBuilder();
   const walls = new MeshBuilder();
   const facades = new MeshBuilder();
   const graffiti = new MeshBuilder();
@@ -64,18 +66,27 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
   for (const sgn of [-1, 1] as const) {
     const strip = buildStrip(seg, sgn < 0 ? -EDGE : RH, sgn < 0 ? -RH : EDGE, CURB, 3);
     pushGeo(side, strip, zone.sidewalk);
-    pushGeo(side, buildWall(seg, sgn * RH, CURB, -0.05, sgn < 0 ? 1 : -1), '#9a958c');
+    pushGeo(concrete, buildWall(seg, sgn * RH, CURB, -0.05, sgn < 0 ? 1 : -1, 2), '#b3afa8');
+    // painted curb edge, yellow like the no-parking curbs of the city centre
+    if (seg.zone === 'centro' || seg.zone === 'tranvia') {
+      pushGeo(concrete, buildStrip(seg, sgn < 0 ? -RH - 0.12 : RH, sgn < 0 ? -RH : RH + 0.12, CURB + 0.004, 2), '#e8c21d');
+    }
     // the outer face of the sidewalk / retaining wall down to the ground
     if (bridge) {
-      pushGeo(side, buildWall(seg, sgn * EDGE, CURB, -1.2, sgn), '#8d8f94');
+      pushGeo(concrete, buildWall(seg, sgn * EDGE, CURB, -1.2, sgn), '#a4a6aa');
     } else if (elevated || seg.kind === 'stairs' || seg.kind === 'hill') {
-      pushGeo(walls, buildWall(seg, sgn * EDGE, CURB, 0, sgn, 4, -1.5), shade(zone.sidewalk, 0.85));
+      pushGeo(walls, buildWall(seg, sgn * EDGE, CURB, 0, sgn, 8, -1.5), '#ffffff');
     } else {
-      pushGeo(side, buildWall(seg, sgn * EDGE, CURB, -0.6, sgn), shade(zone.sidewalk, 0.8));
+      pushGeo(concrete, buildWall(seg, sgn * EDGE, CURB, -0.6, sgn), shade(zone.sidewalk, 0.9));
     }
   }
   // road underside for bridges, so it does not look like paper from below
-  if (bridge || elevated) pushGeo(side, buildStrip(seg, -EDGE, EDGE, -1.2, 4), '#6b6d70', true);
+  if (bridge || elevated) {
+    const under = buildStrip(seg, -EDGE, EDGE, -1.2, 4);
+    under.index!.array.reverse(); // facing down
+    under.computeVertexNormals();
+    pushGeo(concrete, under, '#8a8c90');
+  }
 
   // ── special pieces ──────────────────────────────────────────────────
   let viaduct: DecorGeometry['viaduct'] = null;
@@ -95,26 +106,26 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
     for (let s = 10; s < seg.length; s += 22) {
       seg.sample(s, frame);
       const h = frame.y + 8;
-      props.addLocal(seg, GEO.cyl, s, 0, -h / 2 - 1.2, [2.2, h, 2.2], '#9ea3a8');
+      concrete.addLocal(seg, GEO.cyl, s, 0, -h / 2 - 1.2, [2.2, h, 2.2], '#c9c9c6', { uvScale: [3, h / 4] });
     }
   }
 
   if (tunnel) {
     for (const sgn of [-1, 1] as const) {
-      pushGeo(walls, buildWall(seg, sgn * EDGE, 6.5, CURB, sgn < 0 ? 1 : -1, 4), '#b9b2a8');
+      pushGeo(concrete, buildWall(seg, sgn * EDGE, 6.5, CURB, sgn < 0 ? 1 : -1, 4), '#d8d3ca');
     }
     const ceiling = buildStrip(seg, -EDGE - 0.5, EDGE + 0.5, 6.5, 4);
     ceiling.index!.array.reverse(); // facing down
     ceiling.computeVertexNormals();
-    pushGeo(side, ceiling, '#5d5a55');
+    pushGeo(concrete, ceiling, '#7a7672');
     for (let s = 4; s < seg.length; s += 8) {
       glow.addLocal(seg, GEO.box, s, 0, 6.35, [1.6, 0.12, 0.6], '#fff6c8');
       glow.addLocal(seg, GEO.box, s, -EDGE + 0.1, 3.2, [0.1, 0.25, 2.5], '#ff9d2e');
       glow.addLocal(seg, GEO.box, s, EDGE - 0.1, 3.2, [0.1, 0.25, 2.5], '#ff9d2e');
     }
     // portal arch at the entrance
-    for (const sgn of [-1, 1]) props.addLocal(seg, GEO.box, 0.6, sgn * (EDGE + 0.8), 3.6, [1.6, 7.2, 1.2], '#d9d1c4');
-    props.addLocal(seg, GEO.box, 0.6, 0, 7.4, [EDGE * 2 + 3.2, 1.6, 1.2], '#d9d1c4');
+    for (const sgn of [-1, 1]) concrete.addLocal(seg, GEO.box, 0.6, sgn * (EDGE + 0.8), 3.6, [1.6, 7.2, 1.2], '#e6e1d8', { uvScale: [0.4, 1.8] });
+    concrete.addLocal(seg, GEO.box, 0.6, 0, 7.4, [EDGE * 2 + 3.2, 1.6, 1.2], '#e6e1d8', { uvScale: [3.6, 0.4] });
     props.addLocal(seg, GEO.box, 0.2, 0, 7.4, [6, 0.9, 0.2], '#ffd21f');
   }
 
@@ -196,10 +207,10 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
     for (let s = 0; s < seg.length; s += 3) {
       seg.sample(s, frame);
       const groundY = -1.5;
-      props.addLocal(seg, GEO.box, s + 1.5, vx, 0, [7, 1.1, 3.2], '#cfd2d4', { absoluteY: 9 });
+      concrete.addLocal(seg, GEO.box, s + 1.5, vx, 0, [7, 1.1, 3.2], '#e2e2df', { absoluteY: 9, uvScale: [0.8, 0.3] });
       if (Math.floor(s / 3) % 6 === 0) {
-        props.addLocal(seg, GEO.box, s, vx, 0, [1.6, 9 - groundY, 1.6], '#b8bcc0', { absoluteY: (9 + groundY) / 2 });
-        props.addLocal(seg, GEO.box, s, vx, 0, [6, 0.8, 1.6], '#b8bcc0', { absoluteY: 8.2 });
+        concrete.addLocal(seg, GEO.box, s, vx, 0, [1.6, 9 - groundY, 1.6], '#d6d5d1', { absoluteY: (9 + groundY) / 2, uvScale: [0.4, (9 - groundY) / 4] });
+        concrete.addLocal(seg, GEO.box, s, vx, 0, [6, 0.8, 1.6], '#d6d5d1', { absoluteY: 8.2, uvScale: [1.5, 0.2] });
       }
       if (Math.floor(s / 3) % 2 === 0) props.addLocal(seg, GEO.box, s, vx + 3.4, 0, [0.12, 1.2, 0.12], '#7d8287', { absoluteY: 10.2 });
     }
@@ -224,6 +235,7 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
     road,
     roadKind,
     sidewalk: side.build(),
+    concrete: concrete.build(),
     walls: walls.build(),
     facades: facades.build(),
     graffiti: graffiti.build(),

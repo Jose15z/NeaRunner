@@ -16,13 +16,14 @@ const frame = makeFrame();
 /** All visuals of one track segment. Mounted when the segment is generated, disposed when removed. */
 export const SegmentView = memo(function SegmentView({ seg, quality }: { seg: TrackSegment; quality: Quality }) {
   const decor = useMemo(() => buildDecor(seg, quality), [seg, quality]);
-  const mats = worldMaterials();
+  const mats = worldMaterials(quality);
   const zone = ZONES[seg.zone];
 
   useEffect(
     () => () => {
       decor.road.dispose();
       decor.sidewalk?.dispose();
+      decor.concrete?.dispose();
       decor.walls?.dispose();
       decor.facades?.dispose();
       decor.graffiti?.dispose();
@@ -37,6 +38,7 @@ export const SegmentView = memo(function SegmentView({ seg, quality }: { seg: Tr
     <group>
       <mesh geometry={decor.road} material={roadMaterial(decor.roadKind, zone.road)} receiveShadow />
       {decor.sidewalk && <mesh geometry={decor.sidewalk} material={mats.sidewalk} receiveShadow />}
+      {decor.concrete && <mesh geometry={decor.concrete} material={mats.concrete} receiveShadow />}
       {decor.walls && <mesh geometry={decor.walls} material={mats.brick} receiveShadow castShadow={false} />}
       {decor.facades && <mesh geometry={decor.facades} material={zone.night ? mats.facadeNight : mats.facadeDay} />}
       {decor.graffiti && <mesh geometry={decor.graffiti} material={mats.graffiti} />}

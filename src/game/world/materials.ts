@@ -1,46 +1,65 @@
 import * as THREE from 'three';
-import { brickTexture, graffitiTexture, railTexture, roadTexture, stairsTexture, windowsLitTexture, windowsTexture } from './assets';
+import { graffitiTexture } from './assets';
+import { setTextureQuality, asphaltSet, brickSet, concreteSet, facadeSet, railSet, sidewalkSet, stairsSet, usePaintMask, wearSet, type TexSet } from './textures';
 
 /** Long-lived materials for the merged segment geometry (created lazily on the client). */
 let cache: ReturnType<typeof create> | null = null;
+const roadCache = new Map<string, THREE.MeshStandardMaterial>();
+
+function pbr(set: TexSet | null, normal = 1): Partial<THREE.MeshStandardMaterialParameters> {
+  if (!set) return {};
+  return {
+    map: set.map,
+    normalMap: set.normalMap,
+    normalScale: new THREE.Vector2(normal, normal),
+    roughnessMap: set.roughnessMap,
+    roughness: 1,
+  };
+}
 
 function create() {
   const vc = { vertexColors: true } as const;
+  const facade = facadeSet();
   return {
-    props: new THREE.MeshStandardMaterial({ ...vc, roughness: 0.8 }),
-    sidewalk: new THREE.MeshStandardMaterial({ ...vc, roughness: 0.95 }),
-    facadeDay: new THREE.MeshStandardMaterial({ ...vc, map: windowsTexture(), roughness: 0.85 }),
-    facadeNight: new THREE.MeshStandardMaterial({
-      ...vc,
-      map: windowsTexture(),
-      emissiveMap: windowsLitTexture(),
-      emissive: new THREE.Color('#ffd28a'),
-      emissiveIntensity: 1.3,
-      roughness: 0.8,
-    }),
-    brick: new THREE.MeshStandardMaterial({ ...vc, map: brickTexture(), roughness: 0.95 }),
+    props: new THREE.MeshStandardMaterial({ ...vc, ...pbr(wearSet(), 0.6) }),
+    sidewalk: new THREE.MeshStandardMaterial({ ...vc, ...pbr(sidewalkSet()) }),
+    concrete: new THREE.MeshStandardMaterial({ ...vc, ...pbr(concreteSet()) }),
+    facadeDay: usePaintMask(new THREE.MeshStandardMaterial({ ...vc, ...pbr(facade) })),
+    facadeNight: usePaintMask(
+      new THREE.MeshStandardMaterial({
+        ...vc,
+        ...pbr(facade),
+        emissiveMap: facade?.emissiveMap ?? null,
+        emissive: new THREE.Color('#ffffff'),
+        emissiveIntensity: 1.4,
+      }),
+    ),
+    brick: new THREE.MeshStandardMaterial({ ...vc, ...pbr(brickSet()) }),
     graffiti: new THREE.MeshStandardMaterial({ ...vc, map: graffitiTexture(), roughness: 0.8 }),
     glow: new THREE.MeshBasicMaterial({ ...vc, toneMapped: false }),
     water: new THREE.MeshStandardMaterial({ color: '#5f7d5a', roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.92 }),
   };
 }
 
-export function worldMaterials() {
-  if (!cache) cache = create();
+/** Quality decides the texture resolution; changing it rebuilds every material. */
+export function worldMaterials(quality: 'low' | 'medium' | 'high' = 'high') {
+  if (setTextureQuality(quality) || !cache) {
+    cache = create();
+    roadCache.clear();
+  }
   return cache;
 }
 
-const roadCache = new Map<string, THREE.MeshStandardMaterial>();
 export function roadMaterial(kind: 'asphalt' | 'rails' | 'stairs', tint: string) {
   const key = kind + tint;
   let m = roadCache.get(key);
   if (!m) {
-    const map = kind === 'rails' ? railTexture() : kind === 'stairs' ? stairsTexture() : roadTexture();
-    m = new THREE.MeshStandardMaterial({
-      map,
-      color: kind === 'asphalt' ? new THREE.Color(tint).lerp(new THREE.Color('#ffffff'), 0.25) : '#ffffff',
-      roughness: kind === 'asphalt' ? 0.92 : 0.9,
-    });
+    const set = kind === 'rails' ? railSet() : kind === 'stairs' ? stairsSet() : asphaltSet();
+    // keep only the hue of the zone tint so the painted markings stay white
+    const c = new THREE.Color(tint);
+    const max = Math.max(c.r, c.g, c.b, 0.001);
+    c.multiplyScalar(1 / max).lerp(new THREE.Color('#ffffff'), 0.7);
+    m = new THREE.MeshStandardMaterial({ ...pbr(set), color: kind === 'asphalt' ? c : '#ffffff' });
     roadCache.set(key, m);
   }
   return m;
