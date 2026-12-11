@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GEO, mat } from '../world/assets';
+import { fabricSet, type FabricKind } from '../world/textures';
 import type { CharacterLook } from '../data/characters';
 
 /** Joints of the procedural rig. Every joint is a Group rotated by the animation system. */
@@ -40,19 +41,39 @@ function joint(parent: THREE.Object3D, x: number, y: number, z: number) {
   return g;
 }
 
+const clothCache = new Map<string, THREE.MeshStandardMaterial>();
+/** Character material with a fabric/skin/hair detail texture tinted by `color`. */
+function cloth(color: string, kind: FabricKind) {
+  const key = color + kind;
+  let m = clothCache.get(key);
+  if (!m) {
+    const set = fabricSet(kind);
+    m = new THREE.MeshStandardMaterial({
+      color,
+      map: set?.map ?? null,
+      normalMap: set?.normalMap ?? null,
+      normalScale: new THREE.Vector2(0.7, 0.7),
+      roughnessMap: set?.roughnessMap ?? null,
+      roughness: set ? 1 : 0.8,
+    });
+    clothCache.set(key, m);
+  }
+  return m;
+}
+
 /**
  * Builds a stylised, slightly big-headed character from primitives. Proportions are
  * exaggerated on purpose (cartoon look); all accessories come from `look`.
  */
 export function buildHumanoid(look: CharacterLook): Rig {
-  const skin = mat(look.skin, { rough: 0.6 });
-  const shirt = mat(look.shirt, { rough: 0.85 });
-  const jacket = look.jacket ? mat(look.jacket, { rough: 0.6 }) : null;
-  const stripe = look.jacketStripe ? mat(look.jacketStripe, { rough: 0.6 }) : null;
-  const pants = mat(look.pants, { rough: 0.9 });
-  const shoes = mat(look.shoes, { rough: 0.5 });
-  const shoeAccent = mat(look.shoeAccent ?? look.shoes, { rough: 0.5 });
-  const hairM = mat(look.hair, { rough: 0.9 });
+  const skin = cloth(look.skin, 'skin');
+  const shirt = cloth(look.shirt, 'cotton');
+  const jacket = look.jacket ? cloth(look.jacket, 'synthetic') : null;
+  const stripe = look.jacketStripe ? cloth(look.jacketStripe, 'synthetic') : null;
+  const pants = cloth(look.pants, look.shorts ? 'cotton' : 'denim');
+  const shoes = cloth(look.shoes, 'leather');
+  const shoeAccent = cloth(look.shoeAccent ?? look.shoes, 'synthetic');
+  const hairM = cloth(look.hair, 'hair');
   const gold = mat('#ffc928', { rough: 0.25, metal: 0.9 });
   const dark = mat('#141414', { rough: 0.4 });
   const white = mat('#ffffff', { rough: 0.3 });

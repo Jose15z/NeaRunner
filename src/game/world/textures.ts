@@ -764,3 +764,75 @@ export function usePaintMask(m: THREE.MeshStandardMaterial) {
   m.customProgramCacheKey = () => 'paintmask';
   return m;
 }
+
+// ── character fabrics ──────────────────────────────────────────────────────────
+
+export type FabricKind = 'denim' | 'cotton' | 'leather' | 'hair' | 'skin' | 'synthetic';
+
+/**
+ * Tileable fabric / material detail for characters: twill denim with fading, knitted
+ * cotton, grained leather for sneakers, strand-like hair and soft skin. Near-white albedo
+ * so the material colour of each character tints it.
+ */
+export function fabricSet(kind: FabricKind) {
+  return cached(`fabric-${kind}`, () =>
+    makeSet(128, 128, 101 + kind.length, kind === 'skin' ? 0.6 : 1.6, (L) => {
+      const { w, h } = L;
+      rectAll(L, 0, 0, w, h, '#ffffff', 0.5, [0.85, 1]);
+      if (kind === 'denim') {
+        // diagonal twill ridges, lighter weft, fading noise
+        for (let i = -h; i < w; i += 3) {
+          for (const [g, style] of [
+            [L.albedo, 'rgba(255,255,255,0.35)'],
+            [L.height, grey(0.75)],
+          ] as const) {
+            g.strokeStyle = style;
+            g.lineWidth = 1;
+            g.beginPath();
+            g.moveTo(i, h);
+            g.lineTo(i + h, 0);
+            g.stroke();
+          }
+        }
+        grain(L, { cells: 3, oct: 4, seed: 7, albedo: 0.4, height: 0.05, rough: 0.05, speckle: 0.15 });
+      } else if (kind === 'cotton') {
+        for (let y = 0; y < h; y += 2) rectAll(L, 0, y, w, 1, 'rgba(0,0,0,0.06)', 0.4, null);
+        for (let x = 0; x < w; x += 2) {
+          L.albedo.fillStyle = 'rgba(0,0,0,0.04)';
+          L.albedo.fillRect(x, 0, 1, h);
+        }
+        grain(L, { cells: 4, oct: 3, seed: 9, albedo: 0.12, height: 0.06, rough: 0.05, speckle: 0.1 });
+      } else if (kind === 'leather' || kind === 'synthetic') {
+        rectAll(L, 0, 0, w, h, null, null, [kind === 'leather' ? 0.45 : 0.35, 1]);
+        grain(L, { cells: 16, oct: 3, seed: 11, albedo: 0.08, height: 0.25, rough: 0.15, speckle: 0.05 });
+        if (kind === 'synthetic') {
+          // stitched panel lines
+          for (const y of [h * 0.3, h * 0.7]) rectAll(L, 0, y, w, 1.5, 'rgba(0,0,0,0.2)', 0.3, null);
+        }
+      } else if (kind === 'hair') {
+        for (let k = 0; k < 600; k++) {
+          const x = L.rng.range(0, w);
+          const y = L.rng.range(0, h);
+          const len = L.rng.range(6, 22);
+          const v = L.rng.range(0.6, 1.15);
+          L.albedo.strokeStyle = `rgba(${255 * v},${255 * v},${255 * v},0.5)`;
+          L.albedo.lineWidth = 1;
+          L.albedo.beginPath();
+          L.albedo.moveTo(x, y);
+          L.albedo.lineTo(x + L.rng.range(-2, 2), y + len);
+          L.albedo.stroke();
+          L.height.strokeStyle = grey(L.rng.range(0.3, 0.8));
+          L.height.beginPath();
+          L.height.moveTo(x, y);
+          L.height.lineTo(x, y + len);
+          L.height.stroke();
+        }
+        grain(L, { cells: 4, oct: 2, seed: 13, albedo: 0.15, height: 0, rough: 0.2 });
+      } else {
+        // skin: soft mottling and very fine pores, slightly lower roughness
+        rectAll(L, 0, 0, w, h, null, null, [0.55, 1]);
+        grain(L, { cells: 5, oct: 4, seed: 15, albedo: 0.08, height: 0.04, rough: 0.12, speckle: 0.05 });
+      }
+    }),
+  );
+}
