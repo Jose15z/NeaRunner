@@ -6,7 +6,7 @@ import { createObstacle } from '../game/obstacles/ObstacleFactory';
 import { buildObstacleModel } from '../game/obstacles/ObstacleModels';
 import { OBSTACLES } from '../game/data/obstacles';
 import { buildHumanoid } from '../game/characters/buildHumanoid';
-import { CHARACTERS, COBRADORA } from '../game/data/characters';
+import { CHARACTERS, COBRADORA, MOTO_SKINS, lookFor } from '../game/data/characters';
 import { buildMoto as buildPlayerMoto } from '../game/characters/buildVehicles';
 import { asphaltSet } from '../game/world/textures';
 
@@ -29,6 +29,26 @@ function Lineup({ only }: { only: string | null }) {
       rig.root.rotation.y = Math.PI;
       g.add(rig.root);
       cx += 2;
+    }
+    if (only === 'outfits') {
+      // every outfit of every character, one row per character
+      const want = new URLSearchParams(location.search).get('char');
+      CHARACTERS.filter((c) => !want || c.id === want).forEach((c, row) => {
+        [undefined, ...(c.outfits ?? []).map((o) => o.id)].forEach((oid, col) => {
+          const rig = buildHumanoid(lookFor(c, oid));
+          rig.root.position.set(col * 1.4, 0, row * 2.2);
+          rig.root.rotation.y = Number(new URLSearchParams(location.search).get('turn') ?? 0);
+          g.add(rig.root);
+        });
+      });
+    }
+    if (only === 'motos') {
+      MOTO_SKINS.forEach((m, i) => {
+        const moto = buildPlayerMoto(m.color, m.accent, m.decal, m.decalColor).group;
+        moto.position.set(i * 1.4, 0, 0);
+        moto.rotation.y = Math.PI / 2;
+        g.add(moto);
+      });
     }
     if (!only || only === 'chars') {
       const moto = buildPlayerMoto('#d62828', '#ffd23f').group;
@@ -59,7 +79,7 @@ export function Showroom() {
   const only = q.get('showroom') || null;
   const yaw = Number(q.get('yaw') ?? 0.6);
   const dist = Number(q.get('dist') ?? 9);
-  const tx = only === 'chars' ? 7 : 0;
+  const tx = only === 'chars' ? 7 : only === 'outfits' ? 2.1 : only === 'motos' ? 5.6 : 0;
   const tz = only === 'chars' ? 14 : 0;
   const cam: [number, number, number] = [tx + Math.sin(yaw) * dist, dist * 0.35, tz - Math.cos(yaw) * dist];
   return (
