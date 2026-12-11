@@ -47,6 +47,8 @@ export interface CharacterLook {
   headband?: string;
   scarf?: string;
   leggings?: boolean;
+  /** iris colour */
+  eyes?: string;
 }
 
 /** Alternative look for a character, bought separately in the character list. */

@@ -79,6 +79,80 @@ function printed(base: string, accent: string, pattern: string) {
   return m;
 }
 
+/** Smooth body shapes built once and shared by every character. */
+const SHAPES = (() => {
+  // torso: hips → waist → chest → shoulders → neck, revolved (unit height, radius ~1)
+  const torso = new THREE.LatheGeometry(
+    [
+      [0.0, 0],
+      [0.86, 0.0],
+      [0.9, 0.08],
+      [0.82, 0.32],
+      [0.9, 0.55],
+      [1.0, 0.75],
+      [0.98, 0.86],
+      [0.8, 0.95],
+      [0.45, 1.0],
+      [0.0, 1.0],
+    ].map(([r, y]) => new THREE.Vector2(r, y)),
+    20,
+  );
+  torso.computeVertexNormals();
+  return { torso };
+})();
+
+const limbCache = new Map<string, THREE.BufferGeometry>();
+/** Capsule of real radius/length (round ends) that tapers ~20% towards the bottom. */
+function limb(r: number, len: number) {
+  const key = `${r}|${len}`;
+  let g = limbCache.get(key);
+  if (!g) {
+    g = new THREE.CapsuleGeometry(r, len, 5, 12);
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    const half = len / 2 + r;
+    for (let i = 0; i < pos.count; i++) {
+      const t = THREE.MathUtils.clamp(0.5 - pos.getY(i) / (2 * half), 0, 1);
+      const k = 1 - 0.2 * t;
+      pos.setX(i, pos.getX(i) * k);
+      pos.setZ(i, pos.getZ(i) * k);
+    }
+    g.computeVertexNormals();
+    limbCache.set(key, g);
+  }
+  return g;
+}
+
+function shade(color: string, k: number) {
+  return '#' + new THREE.Color(color).multiplyScalar(k).getHexString();
+}
+
+/** Chunky sneaker: rounded upper, white midsole, toe cap, laces, side swoosh and heel tab. */
+function sneaker(parent: THREE.Object3D, upper: THREE.Material, accent: THREE.Material, y: number, z: number) {
+  const g = new THREE.Group();
+  g.position.set(0, y, z);
+  parent.add(g);
+  const sole = mat('#f5f5f4', { rough: 0.6 });
+  const upperM = part(GEO.capsule, upper, 0.075, 0.18, 0.08, 0, 0.03, 0);
+  upperM.rotation.x = Math.PI / 2;
+  upperM.scale.set(0.075, 0.16, 0.07);
+  g.add(upperM);
+  g.add(part(GEO.sphere, upper, 0.075, 0.07, 0.09, 0, 0.06, 0.06)); // ankle collar
+  const mid = part(GEO.capsule, sole, 0.082, 0.2, 0.04, 0, -0.03, 0);
+  mid.rotation.x = Math.PI / 2;
+  mid.scale.set(0.082, 0.19, 0.035);
+  g.add(mid);
+  g.add(part(GEO.box, mat('#27272a', { rough: 0.9 }), 0.15, 0.015, 0.33, 0, -0.06, 0));
+  g.add(part(GEO.sphereLow, accent, 0.07, 0.045, 0.06, 0, 0.0, -0.13)); // toe cap
+  for (const sx of [-1, 1]) {
+    const sw = part(GEO.box, accent, 0.006, 0.03, 0.16, sx * 0.077, 0.02, 0.0);
+    sw.rotation.x = 0.35;
+    g.add(sw);
+  }
+  for (let i = 0; i < 3; i++) g.add(part(GEO.box, mat('#fafafa', { rough: 0.5 }), 0.07, 0.012, 0.014, 0, 0.085 - i * 0.012, -0.03 - i * 0.04));
+  g.add(part(GEO.box, accent, 0.04, 0.06, 0.02, 0, 0.08, 0.16)); // heel tab
+  return g;
+}
+
 /**
  * Builds a stylised, slightly big-headed character from primitives. Proportions are
  * exaggerated on purpose (cartoon look); all accessories come from `look`.
@@ -105,19 +179,41 @@ export function buildHumanoid(look: CharacterLook): Rig {
   body.scale.setScalar(H);
   const hips = joint(body, 0, 0.92, 0);
 
-  // pelvis
-  hips.add(part(GEO.box, look.skirt ? mat(look.skirt) : pants, 0.36, 0.2, 0.24, 0, 0, 0));
+  // pelvis: rounded, with a belt and buckle on trousers
+  hips.add(part(GEO.sphere, look.skirt ? mat(look.skirt) : pants, 0.2, 0.13, 0.14, 0, 0.0, 0));
+  hips.add(part(GEO.cyl, look.skirt ? mat(look.skirt) : pants, 0.19, 0.12, 0.135, 0, 0.05, 0));
+  if (!look.skirt && !look.leggings) {
+    hips.add(part(GEO.cyl, cloth('#2a1a10', 'leather'), 0.195, 0.04, 0.14, 0, 0.1, 0));
+    hips.add(part(GEO.box, look.chain ? gold : mat('#a1a1aa', { metal: 0.85, rough: 0.3 }), 0.06, 0.045, 0.012, 0, 0.1, -0.142));
+  }
 
   const torso = joint(hips, 0, 0.08, 0);
-  // chest / belly
+  // chest / belly: smooth revolved torso, a belly bulge for the bigger characters
   const chestMat = jacket ?? shirt;
-  torso.add(part(GEO.capsule, chestMat, 0.2 * belly, 0.16, 0.15 * belly, 0, 0.26, 0.0));
+  torso.add(part(SHAPES.torso, chestMat, 0.215 * belly, 0.5, 0.155 * belly, 0, 0.0, 0));
+  if (belly > 1.05) torso.add(part(GEO.sphere, chestMat, 0.2 * belly, 0.2, 0.15 * belly, 0, 0.17, -0.02 * belly));
+  // shirt hem and crew neck
+  torso.add(part(GEO.cyl, cloth(shade(look.shirt, 0.82), 'cotton'), 0.19 * belly, 0.035, 0.137 * belly, 0, 0.01, 0));
+  const collar = new THREE.Mesh(GEO.torus, cloth(shade(jacket ? look.jacket! : look.shirt, 0.8), 'cotton'));
+  collar.scale.set(0.085, 0.07, 0.08);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.set(0, 0.49, 0);
+  torso.add(collar);
   if (jacket) {
-    // open jacket shows the shirt in front
-    torso.add(part(GEO.box, shirt, 0.16, 0.38, 0.05, 0, 0.27, -0.14 * belly));
+    // open zip jacket: shirt shows in front, collar flaps, zipper teeth and pockets
+    torso.add(part(GEO.box, shirt, 0.15, 0.4, 0.04, 0, 0.26, -0.135 * belly));
+    for (const sx of [-1, 1]) {
+      torso.add(part(GEO.box, mat('#9ca3af', { metal: 0.8, rough: 0.3 }), 0.008, 0.42, 0.01, sx * 0.08, 0.26, -0.15 * belly));
+      const flap = part(GEO.box, jacket, 0.09, 0.12, 0.03, sx * 0.09, 0.47, -0.11 * belly);
+      flap.rotation.z = sx * 0.5;
+      flap.rotation.x = -0.3;
+      torso.add(flap);
+      torso.add(part(GEO.box, cloth(shade(look.jacket!, 0.75), 'synthetic'), 0.07, 0.008, 0.02, sx * 0.14 * belly, 0.16, -0.148 * belly));
+    }
+    torso.add(part(GEO.cyl, cloth(shade(look.jacket!, 0.7), 'synthetic'), 0.195 * belly, 0.05, 0.14 * belly, 0, 0.02, 0));
     if (stripe) {
-      torso.add(part(GEO.box, stripe, 0.03, 0.42, 0.31 * belly, 0.2 * belly, 0.27, 0));
-      torso.add(part(GEO.box, stripe, 0.03, 0.42, 0.31 * belly, -0.2 * belly, 0.27, 0));
+      torso.add(part(GEO.box, stripe, 0.025, 0.44, 0.27 * belly, 0.205 * belly, 0.27, 0));
+      torso.add(part(GEO.box, stripe, 0.025, 0.44, 0.27 * belly, -0.205 * belly, 0.27, 0));
     }
   }
   if (look.apron) torso.add(part(GEO.box, mat(look.apron), 0.3, 0.5, 0.03, 0, 0.12, -0.16 * belly));
@@ -201,15 +297,24 @@ export function buildHumanoid(look: CharacterLook): Rig {
   head.add(part(GEO.sphereLow, skin, headS * 0.18, headS * 0.28, headS * 0.12, -headS * 0.98, 0, 0));
   // nose
   head.add(part(GEO.sphereLow, skin, headS * 0.16, headS * 0.18, headS * 0.2, 0, -headS * 0.08, -headS * 0.98));
-  // eyes
+  // eyes: sclera, coloured iris, pupil, catch-light and a lash line; soft cheeks
+  const iris = mat(look.eyes ?? '#5a3a1e', { rough: 0.3 });
+  const shine = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 });
+  const blush = mat('#f472b6', { opacity: 0.22, rough: 0.9 });
   for (const sx of [-1, 1]) {
-    head.add(part(GEO.sphereLow, white, headS * 0.17, headS * 0.2, headS * 0.08, sx * headS * 0.36, headS * 0.18, -headS * 0.9));
-    head.add(part(GEO.sphereLow, dark, headS * 0.09, headS * 0.11, headS * 0.06, sx * headS * 0.36, headS * 0.17, -headS * 0.96));
+    head.add(part(GEO.sphere, white, headS * 0.19, headS * 0.21, headS * 0.09, sx * headS * 0.36, headS * 0.18, -headS * 0.9));
+    head.add(part(GEO.sphere, iris, headS * 0.12, headS * 0.13, headS * 0.05, sx * headS * 0.35, headS * 0.16, -headS * 0.965));
+    head.add(part(GEO.sphereLow, dark, headS * 0.06, headS * 0.065, headS * 0.03, sx * headS * 0.35, headS * 0.16, -headS * 0.99));
+    head.add(part(GEO.sphereLow, shine, headS * 0.03, headS * 0.03, headS * 0.02, sx * headS * 0.31, headS * 0.21, -headS * 1.0));
+    const lash = part(GEO.box, dark, headS * 0.36, headS * 0.035, headS * 0.05, sx * headS * 0.36, headS * 0.36, -headS * 0.92);
+    lash.rotation.z = -sx * 0.12;
+    head.add(lash);
+    head.add(part(GEO.sphereLow, blush, headS * 0.17, headS * 0.1, headS * 0.04, sx * headS * 0.56, -headS * 0.15, -headS * 0.82));
   }
   const browL = part(GEO.box, hairM, headS * 0.34, headS * 0.07, headS * 0.06, -headS * 0.36, headS * 0.42, -headS * 0.9);
   const browR = part(GEO.box, hairM, headS * 0.34, headS * 0.07, headS * 0.06, headS * 0.36, headS * 0.42, -headS * 0.9);
   head.add(browL, browR);
-  const mouth = part(GEO.box, mat(look.lips ?? '#6b2a1f'), headS * 0.42, headS * 0.08, headS * 0.05, 0, -headS * 0.42, -headS * 0.88);
+  const mouth = part(GEO.sphereLow, mat(look.lips ?? '#6b2a1f', { rough: 0.5 }), headS * 0.24, headS * 0.06, headS * 0.05, 0, -headS * 0.42, -headS * 0.9);
   mouth.userData.baseY = mouth.scale.y;
   head.add(mouth);
   if (look.mustache) head.add(part(GEO.box, hairM, headS * 0.55, headS * 0.1, headS * 0.08, 0, -headS * 0.28, -headS * 0.94));
@@ -259,7 +364,10 @@ export function buildHumanoid(look: CharacterLook): Rig {
     const capM = mat(look.cap, { rough: 0.6 });
     const cap = joint(head, 0, headS * 0.45, 0);
     cap.add(part(GEO.sphere, capM, headS * 1.06, headS * 0.62, headS * 1.06, 0, 0.0, 0));
-    const visor = part(GEO.box, capM, headS * 1.0, headS * 0.06, headS * 0.9, 0, -headS * 0.05, (look.capBackwards ? 1 : -1) * headS * 1.15);
+    cap.add(part(GEO.sphereLow, capM, headS * 0.12, headS * 0.08, headS * 0.12, 0, headS * 0.6, 0)); // button
+    cap.add(part(GEO.cyl, mat(shade(look.cap, 0.7), { rough: 0.6 }), headS * 1.07, headS * 0.08, headS * 1.07, 0, -headS * 0.02, 0)); // band
+    const visor = part(GEO.cyl, capM, headS * 0.62, headS * 0.05, headS * 0.55, 0, -headS * 0.04, (look.capBackwards ? 1 : -1) * headS * 1.02);
+    visor.rotation.x = (look.capBackwards ? -1 : 1) * 0.12;
     cap.add(visor);
     cap.rotation.y = look.capBackwards ? 0.25 : 0;
   }
@@ -288,8 +396,17 @@ export function buildHumanoid(look: CharacterLook): Rig {
   if (look.glasses) {
     const gm = mat(look.glasses, { rough: 0.1, metal: 0.4 });
     const big = look.bigGlasses ? 1.45 : 1;
-    for (const sx of [-1, 1]) head.add(part(GEO.box, gm, headS * 0.44 * big, headS * 0.28 * big, headS * 0.06, sx * headS * 0.37, headS * 0.18, -headS * 1.0));
-    head.add(part(GEO.box, gold, headS * 0.25, headS * 0.04, headS * 0.04, 0, headS * 0.25, -headS * 1.0));
+    for (const sx of [-1, 1]) {
+      const lens = part(GEO.cyl, gm, headS * 0.24 * big, headS * 0.04, headS * 0.17 * big, sx * headS * 0.37, headS * 0.18, -headS * 1.02);
+      lens.rotation.x = Math.PI / 2;
+      head.add(lens);
+      const rim = new THREE.Mesh(GEO.torus, gold);
+      rim.scale.set(headS * 0.24 * big, headS * 0.17 * big, headS * 0.08);
+      rim.position.set(sx * headS * 0.37, headS * 0.18, -headS * 1.03);
+      head.add(rim);
+      head.add(part(GEO.box, gold, headS * 0.03, headS * 0.03, headS * 0.9, sx * headS * 0.62, headS * 0.22, -headS * 0.55)); // temple arm
+    }
+    head.add(part(GEO.box, gold, headS * 0.25, headS * 0.04, headS * 0.04, 0, headS * 0.25, -headS * 1.03));
   }
   if (look.earrings) {
     for (const sx of [-1, 1]) {
@@ -311,9 +428,19 @@ export function buildHumanoid(look: CharacterLook): Rig {
     [shoulderL, elbowL],
     [shoulderR, elbowR],
   ] as const) {
-    sh.add(part(GEO.capsule, sleeve, 0.075, 0.18, 0.075, 0, -0.14, 0));
-    el.add(part(GEO.capsule, look.jacket ? sleeve : skin, 0.065, 0.16, 0.065, 0, -0.12, 0));
-    el.add(part(GEO.sphereLow, skin, 0.07, 0.08, 0.07, 0, -0.29, 0));
+    sh.add(part(GEO.sphere, sleeve, 0.085, 0.08, 0.085, 0, -0.02, 0)); // shoulder cap
+    sh.add(part(limb(0.062, 0.22), look.jacket ? sleeve : skin, 1, 1, 1, 0, -0.15, 0));
+    if (!look.jacket && !look.ruana) {
+      // short t-shirt sleeve with a hem
+      sh.add(part(limb(0.078, 0.08), sleeve, 1, 1, 1, 0, -0.08, 0));
+      sh.add(part(GEO.cyl, cloth(shade(look.shirt, 0.82), 'cotton'), 0.074, 0.025, 0.074, 0, -0.19, 0));
+    }
+    el.add(part(limb(0.058, 0.18), look.jacket ? sleeve : skin, 1, 1, 1, 0, -0.12, 0));
+    if (look.jacket) el.add(part(GEO.cyl, cloth(shade(look.jacket, 0.7), 'synthetic'), 0.055, 0.05, 0.055, 0, -0.24, 0));
+    // hand: palm, finger block and thumb
+    el.add(part(GEO.sphere, skin, 0.055, 0.07, 0.04, 0, -0.3, 0));
+    el.add(part(GEO.capsule, skin, 0.045, 0.03, 0.033, 0, -0.36, 0.0));
+    el.add(part(GEO.sphereLow, skin, 0.02, 0.04, 0.02, 0, -0.29, -0.045));
     if (look.nails) {
       for (let i = 0; i < 3; i++) el.add(part(GEO.cone, mat(look.nails, { rough: 0.2 }), 0.012, 0.06, 0.012, -0.03 + i * 0.03, -0.37, -0.02).rotateX(Math.PI));
     }
@@ -336,13 +463,20 @@ export function buildHumanoid(look: CharacterLook): Rig {
   ] as const) {
     // baggy pants
     const thigh = look.skirt ? 0.07 : look.leggings ? 0.08 : 0.1;
-    hp.add(part(GEO.capsule, look.skirt ? skin : pants, thigh, 0.24, thigh, 0, -0.2, 0));
-    if (look.shorts) hp.add(part(GEO.capsule, pants, 0.11, 0.12, 0.11, 0, -0.12, 0));
-    const shin = look.shorts || look.skirt ? 0.065 : look.leggings ? 0.07 : 0.095;
-    kn.add(part(GEO.capsule, look.shorts || look.skirt ? skin : pants, shin, 0.24, shin, 0, -0.2, 0));
-    // chunky sneakers
-    kn.add(part(GEO.box, shoes, 0.15, 0.11, 0.3, 0, -0.43, -0.06));
-    kn.add(part(GEO.box, shoeAccent, 0.155, 0.04, 0.31, 0, -0.47, -0.06));
+    hp.add(part(limb(thigh, 0.3), look.skirt ? skin : pants, 1, 1, 1, 0, -0.2, 0));
+    if (look.shorts) {
+      hp.add(part(limb(0.112, 0.12), pants, 1, 1, 1, 0, -0.13, 0));
+      hp.add(part(GEO.cyl, cloth(shade(look.pants, 0.8), 'cotton'), 0.108, 0.03, 0.108, 0, -0.27, 0));
+    }
+    const shin = look.shorts || look.skirt ? 0.065 : look.leggings ? 0.07 : 0.092;
+    kn.add(part(limb(shin, 0.26), look.shorts || look.skirt ? skin : pants, 1, 1, 1, 0, -0.18, 0));
+    if (!look.shorts && !look.skirt && !look.leggings) {
+      // baggy jean hem stacked on the sneaker
+      kn.add(part(GEO.cyl, pants, 0.1, 0.06, 0.1, 0, -0.34, 0));
+    } else {
+      kn.add(part(GEO.cyl, mat('#fafafa', { rough: 0.8 }), 0.06, 0.06, 0.06, 0, -0.35, 0)); // socks
+    }
+    sneaker(kn, shoes, shoeAccent, -0.42, -0.05);
   }
   if (look.skirt) hips.add(part(GEO.cone, mat(look.skirt), 0.3, 0.42, 0.26, 0, -0.18, 0).rotateX(0));
 
