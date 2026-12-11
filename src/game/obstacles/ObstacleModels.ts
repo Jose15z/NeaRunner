@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GEO, mat } from '../world/assets';
 import type { Obstacle } from './ObstacleFactory';
+import { buildBuseta, buildCar, buildMoto, buildRail } from './vehicles';
 
 /** Procedural, original models for every obstacle. All share cached geometry + materials. */
 
@@ -22,23 +23,8 @@ function mesh(g: THREE.Group, geo: THREE.BufferGeometry, color: string, sx: numb
   return m;
 }
 
-function wheels(g: THREE.Group, w: number, len: number, r = 0.38) {
-  for (const sx of [-1, 1]) {
-    for (const sz of [-len * 0.32, len * 0.32]) {
-      const wh = mesh(g, GEO.cyl, '#1a1a1a', r, 0.26, r, sx * w * 0.5, r, sz, { rough: 0.9 });
-      wh.rotation.z = Math.PI / 2;
-    }
-  }
-}
 
 const CAR_COLORS = ['#e63946', '#f1faee', '#457b9d', '#2a9d8f', '#adb5bd', '#264653', '#6d597a'];
-const BUS_COLORS: [string, string][] = [
-  ['#ffffff', '#16a34a'],
-  ['#fef3c7', '#dc2626'],
-  ['#ffffff', '#2563eb'],
-  ['#fde047', '#15803d'],
-  ['#f97316', '#1e3a8a'],
-];
 
 let adTexture: THREE.Texture | null = null;
 function billboardTexture() {
@@ -173,73 +159,19 @@ export function buildObstacleModel(o: Obstacle): THREE.Group {
       break;
     }
     case 'taxi':
-    case 'carro': {
-      const body = o.def.id === 'taxi' ? '#ffd000' : CAR_COLORS[v % CAR_COLORS.length];
-      box(g, body, w, 0.7, d, 0, 0.6, 0, { rough: 0.35, metal: 0.3 });
-      box(g, body, w * 0.9, 0.55, d * 0.5, 0, 1.2, 0.2, { rough: 0.35, metal: 0.3 });
-      box(g, '#1e293b', w * 0.92, 0.42, d * 0.42, 0, 1.2, 0.2, { rough: 0.1, metal: 0.5 });
-      box(g, '#fffbe0', 0.4, 0.15, 0.05, -w * 0.32, 0.7, -d / 2, { emissive: '#fff3b0', emissiveIntensity: 1.5 });
-      box(g, '#fffbe0', 0.4, 0.15, 0.05, w * 0.32, 0.7, -d / 2, { emissive: '#fff3b0', emissiveIntensity: 1.5 });
-      if (o.def.id === 'taxi') {
-        box(g, '#111', 0.7, 0.2, 0.3, 0, 1.55, 0.2);
-        box(g, '#111', w + 0.02, 0.12, d * 0.8, 0, 0.62, 0);
-      }
-      wheels(g, w, d, 0.34);
+    case 'carro':
+      g.add(buildCar(w, d, o.def.id === 'taxi' ? '#ffcc00' : CAR_COLORS[v % CAR_COLORS.length], o.def.id === 'taxi', v));
       break;
-    }
-    case 'moto': {
-      const col = ['#dc2626', '#111827', '#2563eb', '#f59e0b'][v % 4];
-      box(g, col, 0.3, 0.4, 1.2, 0, 0.7, 0, { rough: 0.3, metal: 0.4 });
-      for (const z of [-0.65, 0.65]) {
-        const wh = mesh(g, GEO.wheel, '#111', 1, 1, 1, 0, 0.36, z);
-        wh.rotation.y = Math.PI / 2;
-      }
-      // rider with helmet
-      mesh(g, GEO.capsule, '#334155', 0.2, 0.35, 0.18, 0, 1.2, 0.1);
-      mesh(g, GEO.sphere, ['#facc15', '#f8fafc', '#ef4444'][v % 3], 0.2, 0.2, 0.2, 0, 1.65, 0, { rough: 0.2 });
-      box(g, '#fffbe0', 0.18, 0.12, 0.05, 0, 0.9, -0.62, { emissive: '#fff3b0', emissiveIntensity: 2 });
+    case 'moto':
+      g.add(buildMoto(v));
       break;
-    }
-    case 'buseta': {
-      const [base, stripe] = BUS_COLORS[v % BUS_COLORS.length];
-      box(g, base, w, 2.4, d, 0, 1.55, 0, { rough: 0.45 });
-      box(g, stripe, w + 0.02, 0.35, d, 0, 1.0, 0);
-      box(g, stripe, w + 0.02, 0.12, d, 0, 2.55, 0);
-      box(g, '#1e293b', w + 0.03, 0.8, d * 0.85, 0, 2.0, 0.3, { rough: 0.1, metal: 0.5 });
-      box(g, '#1e293b', w * 0.9, 0.9, 0.05, 0, 2.0, -d / 2, { rough: 0.1, metal: 0.5 });
-      // route sign above the windscreen
-      box(g, '#111', w * 0.8, 0.3, 0.06, 0, 2.65, -d / 2 - 0.01, { emissive: '#ffb000', emissiveIntensity: 1.2 });
-      box(g, '#fffbe0', 0.35, 0.2, 0.05, -w * 0.35, 0.75, -d / 2, { emissive: '#fff3b0', emissiveIntensity: 1.5 });
-      box(g, '#fffbe0', 0.35, 0.2, 0.05, w * 0.35, 0.75, -d / 2, { emissive: '#fff3b0', emissiveIntensity: 1.5 });
-      box(g, '#94a3b8', w * 0.9, 0.08, d * 0.7, 0, 2.82, 0.4, { metal: 0.6 });
-      wheels(g, w, d, 0.48);
+    case 'buseta':
+      g.add(buildBuseta(w, d, o.top, v));
       break;
-    }
     case 'tren':
-    case 'tranvia': {
-      const tram = o.def.id === 'tranvia';
-      const base = tram ? '#f8fafc' : '#e5e7eb';
-      const stripe = tram ? '#dc2626' : '#15803d';
-      const cars = tram ? 2 : 3;
-      const carLen = d / cars - 0.3;
-      for (let c = 0; c < cars; c++) {
-        const z = -d / 2 + carLen / 2 + c * (carLen + 0.3);
-        box(g, base, w, 2.9, carLen, 0, 1.85, z, { rough: 0.35, metal: 0.2 });
-        box(g, '#0f172a', w + 0.02, 0.9, carLen * 0.85, 0, 2.3, z, { rough: 0.1, metal: 0.5 });
-        box(g, stripe, w + 0.03, 0.25, carLen, 0, 1.3, z);
-        box(g, '#6b7280', w * 0.9, 0.4, carLen * 0.9, 0, 0.3, z);
-      }
-      // rounded nose with windscreen and headlights
-      mesh(g, GEO.sphere, base, w / 2, 1.4, 0.8, 0, 1.9, -d / 2 + 0.1, { rough: 0.35 });
-      box(g, '#0f172a', w * 0.8, 0.9, 0.1, 0, 2.3, -d / 2 - 0.55, { rough: 0.1, metal: 0.5 });
-      box(g, '#fffbe0', 0.3, 0.18, 0.08, -0.7, 1.1, -d / 2 - 0.5, { emissive: '#fffbe0', emissiveIntensity: 3 });
-      box(g, '#fffbe0', 0.3, 0.18, 0.08, 0.7, 1.1, -d / 2 - 0.5, { emissive: '#fffbe0', emissiveIntensity: 3 });
-      if (tram) {
-        box(g, '#334155', 0.08, 0.8, 0.08, 0, 3.6, 0);
-        box(g, '#334155', 1.4, 0.06, 0.1, 0, 4.0, 0);
-      }
+    case 'tranvia':
+      g.add(buildRail(w, d, o.top, o.def.id === 'tranvia'));
       break;
-    }
     case 'puesto': {
       box(g, '#2563eb', w * 0.9, 0.9, d * 0.8, 0, 0.45, 0);
       box(g, '#fef3c7', w * 0.95, 0.1, d * 0.85, 0, 0.95, 0);
