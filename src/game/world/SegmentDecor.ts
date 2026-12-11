@@ -272,10 +272,13 @@ function addBuilding(
   });
   // roof slab / water tanks
   props.addLocal(seg, GEO.box, s, x, height + 1.5 + 0.15, [depth + 0.4, 0.3, width + 0.4], rng.pick(zone.roofs));
-  if (rng.chance(0.4)) props.addLocal(seg, GEO.cyl, s + rng.range(-2, 2), x, height + 2.3, [0.8, 1.4, 0.8], '#2b6cb0');
-  // ground floor shop band + awning
+  // parapet around the roof terrace
+  props.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.65), height + 1.95, [0.15, 0.6, width + 0.3], shade(color, 0.92));
+  roofClutter(props, seg, s, x, height + 1.65, width, depth, rng);
+  // ground floor: shop front with a rolling steel shutter or a lit display window
   const shop = rng.pick(['#ff5d5d', '#ffd23f', '#3ec1d3', '#7ed957', '#ff8a3d', '#ffffff']);
-  props.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.55), 1.4, [0.1, 2.6, width * 0.92], shade(color, 0.75));
+  props.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.62), 1.4, [0.1, 2.8, width * 0.96], shade(color, 0.8));
+  storefront(props, glow, seg, s, sgn, width, rng, zone.night === true);
   if (zone.id !== 'poblado' || rng.chance(0.3)) {
     props.addLocal(seg, GEO.box, s, sgn * (EDGE - 0.4), 2.9, [1.8, 0.12, width * 0.85], shop, { rotZ: sgn * 0.25 });
     // sign over the door
@@ -288,8 +291,7 @@ function addBuilding(
     }
   }
   if (zone.night) {
-    // lit storefront and a neon sign
-    glow.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.5), 1.4, [0.05, 1.8, width * 0.6], '#ffd9a0');
+    // neon sign
     if (rng.chance(0.6)) glow.addLocal(seg, GEO.box, s + rng.range(-2, 2), sgn * (EDGE + 0.45), rng.range(4, 8), [0.1, 0.6, 2.8], rng.pick(NEON));
   }
 }
@@ -323,6 +325,18 @@ function hillsideHouses(
     // corrugated roof / terrace
     props.addLocal(seg, GEO.box, ss, x, lift + h + 0.1, [depth + 0.5, 0.2, width], rng.pick(zone.roofs), { rotX: rng.range(-0.05, 0.05) });
     if (rng.chance(0.35)) props.addLocal(seg, GEO.box, ss, x - sgn * 1, lift + h + 0.6, [0.2, 1, 3], '#e5e5e5');
+    if (!painted) {
+      // unfinished next floor: rebar sticking out of the concrete columns, the classic
+      // "we'll keep building when the money comes" look of the barrios
+      for (const dz of [-width * 0.45, width * 0.45]) {
+        for (const dx of [-depth * 0.45, depth * 0.45]) {
+          for (let k = 0; k < 3; k++) {
+            props.addLocal(seg, GEO.cylLow, ss + dz + (k - 1) * 0.08, x + dx, lift + h + 0.6, [0.02, 1.0, 0.02], '#5a3b2a', { rotZ: (k - 1) * 0.08 });
+          }
+        }
+      }
+    }
+    roofClutter(props, seg, ss, x, lift + h + 0.2, width, depth, rng, 0.5);
     // laundry line with colourful clothes
     if (r === 0 && rng.chance(0.4)) {
       for (let k = 0; k < 4; k++) props.addLocal(seg, GEO.box, ss - 2 + k * 1.1, sgn * (EDGE + 0.4), 2.3, [0.05, 0.6, 0.7], rng.pick(['#ff5d8f', '#3ec1d3', '#ffd23f', '#ffffff']));
@@ -440,4 +454,52 @@ function tower(props: MeshBuilder, seg: TrackSegment, s: number, x: number, cy: 
   props.addLocal(seg, GEO.box, s, x, 0, [4.4, 0.5, 0.8], '#f2b705', { absoluteY: cy + 1.6 });
   props.addLocal(seg, GEO.cyl, s, x - 1.6, 0, [0.5, 0.25, 0.5], '#333', { absoluteY: cy + 1.4, rotZ: Math.PI / 2 });
   props.addLocal(seg, GEO.cyl, s, x + 1.6, 0, [0.5, 0.25, 0.5], '#333', { absoluteY: cy + 1.4, rotZ: Math.PI / 2 });
+}
+
+/** Black plastic water tanks, satellite dishes, antennas and a clothesline on the roof terrace. */
+function roofClutter(props: MeshBuilder, seg: TrackSegment, s: number, x: number, y: number, width: number, depth: number, rng: Random, p = 1) {
+  if (rng.chance(0.65 * p)) {
+    const ts = s + rng.range(-width * 0.3, width * 0.3);
+    const tx = x + rng.range(-depth * 0.25, depth * 0.25);
+    props.addLocal(seg, GEO.cyl, ts, tx, y + 0.65, [0.6, 1.2, 0.6], '#1b1c1e');
+    props.addLocal(seg, GEO.cyl, ts, tx, y + 1.3, [0.42, 0.1, 0.42], '#2a2b2e');
+    // ribs of the tank
+    for (const dy of [0.35, 0.8]) props.addLocal(seg, GEO.cyl, ts, tx, y + dy, [0.62, 0.05, 0.62], '#101113');
+  }
+  if (rng.chance(0.4 * p)) {
+    const ds = s + rng.range(-width * 0.35, width * 0.35);
+    const dx = x + rng.range(-depth * 0.3, depth * 0.3);
+    props.addLocal(seg, GEO.cylLow, ds, dx, y + 0.45, [0.03, 0.9, 0.03], '#8a8f96');
+    props.addLocal(seg, GEO.sphereLow, ds, dx, y + 1.0, [0.38, 0.38, 0.1], '#e8e8e8', { yaw: rng.range(0, 6.28), rotX: -0.6 });
+  }
+  if (rng.chance(0.35 * p)) {
+    const as = s + rng.range(-width * 0.4, width * 0.4);
+    props.addLocal(seg, GEO.cylLow, as, x, y + 1.2, [0.025, 2.4, 0.025], '#6b6f75');
+    for (let k = 0; k < 3; k++) props.addLocal(seg, GEO.box, as, x, y + 1.6 + k * 0.3, [0.9 - k * 0.2, 0.025, 0.025], '#6b6f75');
+  }
+}
+
+/** Ground-floor shop: steel rolling shutter ("cortina metálica") or an open front with goods. */
+function storefront(props: MeshBuilder, glow: MeshBuilder, seg: TrackSegment, s: number, sgn: number, width: number, rng: Random, night: boolean) {
+  const fx = sgn * (EDGE + 0.55);
+  const ww = width * 0.8;
+  if (rng.chance(night ? 0.5 : 0.3)) {
+    // closed: corrugated shutter with ribs and a lock at the bottom
+    props.addLocal(seg, GEO.box, s, fx, 1.25, [0.06, 2.5, ww], '#9aa0a6');
+    for (let k = 0; k < 10; k++) props.addLocal(seg, GEO.box, s, fx - sgn * 0.04, 0.2 + k * 0.24, [0.03, 0.05, ww], '#7d838a');
+    props.addLocal(seg, GEO.box, s, fx - sgn * 0.05, 2.6, [0.25, 0.3, ww + 0.1], '#6b7177');
+    props.addLocal(seg, GEO.box, s, fx - sgn * 0.06, 0.15, [0.05, 0.12, 0.2], '#d4af37');
+    // a tag on the shutter
+    if (rng.chance(0.5)) props.addLocal(seg, GEO.box, s + rng.range(-ww * 0.3, ww * 0.3), fx - sgn * 0.045, rng.range(0.8, 1.8), [0.01, 0.4, rng.range(0.8, 1.6)], rng.pick(['#111', '#e11d48', '#2563eb']));
+  } else {
+    // open: dark interior, door frame and goods stacked at the entrance
+    props.addLocal(seg, GEO.box, s, fx, 1.25, [0.04, 2.5, ww], '#1d1f24');
+    props.addLocal(seg, GEO.box, s, fx - sgn * 0.05, 2.55, [0.08, 0.1, ww + 0.1], '#c0c4c8');
+    for (const dz of [-ww / 2, ww / 2]) props.addLocal(seg, GEO.box, s + dz, fx - sgn * 0.05, 1.25, [0.08, 2.5, 0.1], '#c0c4c8');
+    const goods = ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#f97316', '#ffffff'];
+    for (let k = 0; k < 4; k++) {
+      props.addLocal(seg, GEO.box, s - ww * 0.35 + k * 0.45, fx - sgn * 0.45, CURB + 0.3, [0.5, 0.6, 0.4], rng.pick(goods));
+    }
+    if (night) glow.addLocal(seg, GEO.box, s, fx - sgn * 0.02, 1.4, [0.02, 1.9, ww * 0.9], '#ffe2b0');
+  }
 }
