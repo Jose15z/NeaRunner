@@ -8,12 +8,13 @@ import { Player } from '../game/player/Player';
 import { Pursuer } from '../game/enemies/Pursuer';
 import { FollowCamera } from '../game/camera/FollowCamera';
 import { Particles } from '../game/effects/Particles';
+import { PostFX } from '../game/effects/PostFX';
 
-/** The 3D scene. Quality setting controls pixel ratio, antialiasing and shadows. */
+/** The 3D scene. Quality setting controls pixel ratio, shadows and the post-processing (antialiasing, AO). */
 export function GameCanvas() {
   const quality = useGame((s) => s.save.settings.quality);
   const setWebglError = useGame((s) => s.setWebglError);
-  const dpr: [number, number] = quality === 'low' ? [0.6, 0.9] : quality === 'medium' ? [0.9, 1.4] : [1, 2];
+  const dpr: [number, number] = quality === 'low' ? [0.6, 0.9] : quality === 'medium' ? [0.9, 1.4] : [1, 1.5];
 
   return (
     <Canvas
@@ -21,7 +22,7 @@ export function GameCanvas() {
       className="game-canvas"
       dpr={dpr}
       shadows={quality !== 'low' ? { type: THREE.PCFSoftShadowMap } : false}
-      gl={{ antialias: quality !== 'low', powerPreference: 'high-performance', stencil: false }}
+      gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
       camera={{ fov: 62, near: 0.1, far: 1100, position: [0, 4, 8] }}
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -42,6 +43,7 @@ export function GameCanvas() {
       <Pursuer />
       <Particles />
       <FollowCamera />
+      <PostFX quality={quality} />
     </Canvas>
   );
 }
