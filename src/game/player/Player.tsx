@@ -18,7 +18,7 @@ export function Player() {
   const rig = useMemo(() => buildHumanoid(lookFor(def, outfitId)), [def, outfitId]);
   const moto = useMemo(() => {
     const skin = MOTO_SKINS.find((m) => m.id === motoId) ?? MOTO_SKINS[0];
-    return buildMoto(skin.color, skin.accent, skin.decal, skin.decalColor);
+    return buildMoto(skin.color, skin.accent, skin.decal, skin.decalColor, skin.extras, skin.rims);
   }, [motoId]);
   const cable = useMemo(() => buildCableRig(), []);
   const animator = useMemo(() => new Animator(), []);

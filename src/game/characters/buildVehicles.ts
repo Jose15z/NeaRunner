@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GEO, mat } from '../world/assets';
 import { patternTexture } from '../world/textures';
-import type { MotoDecal } from '../data/characters';
+import type { MotoDecal, MotoExtra } from '../data/characters';
 
 const decalMats = new Map<string, THREE.MeshStandardMaterial>();
 /** Paint with the skin's decal printed on it (tank, side panels, tail). */
@@ -83,7 +83,7 @@ function plateMat() {
 const KNOB = new THREE.BoxGeometry(1, 1, 1);
 
 /** Knobby trail wheel: tyre, knobs, aluminium rim, spokes, hub and (front) brake disc. */
-function wheel(front: boolean) {
+function wheel(front: boolean, rimColor = '#c9ccd1') {
   const w = new THREE.Group();
   const rubber = mat('#161616', { rough: 0.95 });
   const tire = new THREE.Mesh(GEO.wheel, rubber);
@@ -102,7 +102,7 @@ function wheel(front: boolean) {
       w.add(k);
     }
   }
-  const alu = mat('#c9ccd1', { metal: 0.85, rough: 0.25 });
+  const alu = mat(rimColor, { metal: 0.85, rough: 0.25 });
   const rim = new THREE.Mesh(GEO.torus, alu);
   rim.scale.set(0.27, 0.27, 0.12);
   rim.rotation.y = Math.PI / 2;
@@ -130,18 +130,19 @@ function wheel(front: boolean) {
  * long-travel fork with gaiters, finned air-cooled cylinder, expansion chamber, twin
  * shocks with coloured springs, long flat seat, handguards and a yellow plate. Faces -Z.
  */
-export function buildMoto(color: string, accent: string, decal?: MotoDecal, decalColor?: string) {
+export function buildMoto(color: string, accent: string, decal?: MotoDecal, decalColor?: string, extras: MotoExtra[] = [], rims?: string) {
+  const has = (e: MotoExtra) => extras.includes(e);
   const paint = decalMat(color, decal, decalColor);
   const accentM = mat(accent, { rough: 0.35, metal: 0.1 });
   const plastic = mat('#f4f4f5', { rough: 0.45 });
   const black = mat('#18181b', { rough: 0.6, metal: 0.2 });
-  const chromeM = mat('#e5e7eb', { metal: 0.95, rough: 0.15 });
+  const chromeM = has('gold') ? mat('#f2c94c', { metal: 1, rough: 0.18 }) : mat('#e5e7eb', { metal: 0.95, rough: 0.15 });
   const alloy = mat('#a1a1aa', { metal: 0.8, rough: 0.35 });
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const g = new THREE.Group();
 
-  const wheelF = wheel(true);
-  const wheelR = wheel(false);
+  const wheelF = wheel(true, rims);
+  const wheelR = wheel(false, rims);
   wheelF.position.set(0, 0.36, -0.72);
   wheelR.position.set(0, 0.36, 0.62);
   g.add(wheelF, wheelR);
@@ -273,9 +274,198 @@ export function buildMoto(color: string, accent: string, decal?: MotoDecal, deca
     // footpegs
     m(g, GEO.box, '#52525b', [0.12, 0.025, 0.04], [sx * 0.17, 0.4, 0.14], { metal: 0.7, rough: 0.4 });
   }
+  addExtras(g, { has, color, accent, decalColor: decalColor ?? accent, chromeM, black });
+
   // side stand tucked up
   tube(g, black, 0.012, V(-0.12, 0.38, 0.12), V(-0.16, 0.3, 0.36));
   return { group: g, wheelF, wheelR };
+}
+
+interface ExtraCtx {
+  has: (e: MotoExtra) => boolean;
+  color: string;
+  accent: string;
+  decalColor: string;
+  chromeM: THREE.Material;
+  black: THREE.Material;
+}
+
+const numberMats = new Map<string, THREE.MeshStandardMaterial | null>();
+function numberMat(text: string, bg: string, ink: string) {
+  const key = text + bg + ink;
+  if (numberMats.has(key)) return numberMats.get(key)!;
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = bg;
+  g.beginPath();
+  g.ellipse(64, 64, 62, 54, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = ink;
+  g.font = '900 78px "Arial Black", Impact, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 64, 68);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.4, roughness: 0.4, side: THREE.DoubleSide });
+  numberMats.set(key, m);
+  return m;
+}
+
+const flagMats = new Map<string, THREE.MeshStandardMaterial | null>();
+function flagMat(colors: string[], weights: number[]) {
+  const key = colors.join() + weights.join();
+  if (flagMats.has(key)) return flagMats.get(key)!;
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 96;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  const total = weights.reduce((a, b) => a + b, 0);
+  let y = 0;
+  colors.forEach((col, i) => {
+    const h = (weights[i] / total) * 64;
+    g.fillStyle = col;
+    g.fillRect(0, y, 96, h + 1);
+    y += h;
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, side: THREE.DoubleSide });
+  flagMats.set(key, m);
+  return m;
+}
+
+/** Wavy flag plane on a whip pole. */
+function flag(g: THREE.Object3D, m: THREE.Material, x: number, y: number, z: number) {
+  const geo = new THREE.PlaneGeometry(0.42, 0.28, 8, 1);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const u = (pos.getX(i) + 0.21) / 0.42;
+    pos.setZ(i, Math.sin(u * 5) * 0.04 * u);
+  }
+  geo.computeVertexNormals();
+  const f = new THREE.Mesh(geo, m);
+  f.rotation.y = Math.PI / 2;
+  f.position.set(x, y, z + 0.21);
+  f.castShadow = true;
+  g.add(f);
+}
+
+/** Skin-specific add-ons: luggage, flags, tassels, race numbers, crash bars, flames… */
+function addExtras(g: THREE.Group, c: ExtraCtx) {
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const rack = () => {
+    for (const sx of [-1, 1]) tube(g, c.black, 0.012, V(sx * 0.11, 1.0, 0.78), V(sx * 0.11, 1.08, 1.2));
+    for (const z of [0.9, 1.05, 1.2]) tube(g, c.black, 0.01, V(-0.11, 1.03 + (z - 0.78) * 0.19, z), V(0.11, 1.03 + (z - 0.78) * 0.19, z));
+  };
+  if (c.has('trunk')) {
+    // top box ("baúl") of the delivery bikes
+    rack();
+    m(g, GEO.box, c.accent, [0.38, 0.28, 0.34], [0, 1.25, 1.05], { rough: 0.45 });
+    m(g, GEO.box, c.color, [0.385, 0.05, 0.345], [0, 1.33, 1.05], { rough: 0.4 });
+    m(g, GEO.box, '#dc2626', [0.16, 0.04, 0.01], [0, 1.2, 1.225], { emissive: '#ff2a2a', emissiveIntensity: 0.8 });
+    m(g, GEO.box, '#a1a1aa', [0.06, 0.03, 0.02], [0, 1.31, 1.225], { metal: 0.8, rough: 0.3 });
+  }
+  if (c.has('sackRack')) {
+    rack();
+    const sack = m(g, GEO.sphere, '#b08d57', [0.2, 0.13, 0.2], [0, 1.2, 1.0], { rough: 1 });
+    sack.rotation.y = 0.3;
+    for (const z of [0.92, 1.08]) {
+      const rope = new THREE.Mesh(GEO.torus, mat('#6b4f2a', { rough: 1 }));
+      rope.scale.set(0.2, 0.13, 0.1);
+      rope.position.set(0, 1.2, z);
+      g.add(rope);
+    }
+    // mud splashes on the fenders and engine
+    for (let i = 0; i < 14; i++) {
+      const sx = i % 2 ? 1 : -1;
+      m(g, GEO.sphereLow, '#5b4630', [0.02, 0.03 + (i % 3) * 0.015, 0.04], [sx * 0.11, 0.5 + (i % 5) * 0.08, -0.9 + i * 0.15], { rough: 1 });
+    }
+  }
+  if (c.has('flowerRack')) {
+    // little basket of flowers on the rack and a bouquet on the bars (Feria de las Flores)
+    rack();
+    m(g, GEO.cyl, '#b7864b', [0.18, 0.1, 0.16], [0, 1.17, 1.02], { rough: 1 });
+    const petals = [c.decalColor, '#facc15', '#ffffff', '#f97316', '#a855f7'];
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.4;
+      const r = 0.05 + (i % 4) * 0.03;
+      m(g, GEO.sphereLow, petals[i % petals.length], [0.04, 0.035, 0.04], [Math.cos(a) * r, 1.26 + (i % 3) * 0.02, 1.02 + Math.sin(a) * r], { rough: 0.7 });
+    }
+    m(g, GEO.sphereLow, '#2f6b2a', [0.16, 0.05, 0.14], [0, 1.22, 1.02], { rough: 0.9 });
+    for (let i = 0; i < 6; i++) m(g, GEO.sphereLow, petals[i % petals.length], [0.035, 0.03, 0.035], [-0.07 + (i % 3) * 0.07, 1.27 + Math.floor(i / 3) * 0.04, -0.46], { rough: 0.7 });
+  }
+  if (c.has('tassels')) {
+    // plastic streamers ("flecos") hanging from the grip ends
+    const cols = [c.color, c.decalColor, c.accent, '#ffffff'];
+    for (const sx of [-1, 1]) {
+      m(g, GEO.cyl, c.accent, [0.025, 0.03, 0.025], [sx * 0.46, 1.2, -0.46], { rough: 0.5 }).rotation.z = Math.PI / 2;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const top = V(sx * 0.47, 1.2, -0.46);
+        const end = V(sx * (0.52 + Math.cos(a) * 0.05), 0.98, -0.46 + Math.sin(a) * 0.05 + 0.06);
+        tube(g, mat(cols[i % cols.length], { rough: 0.4 }), 0.01, top, end, GEO.cylLow);
+      }
+    }
+  }
+  if (c.has('flag')) {
+    tube(g, c.black, 0.008, V(0.12, 0.98, 0.95), V(0.12, 1.85, 1.05), GEO.cylLow);
+    const tri = c.decalColor === '#dc2626';
+    const fm = tri ? flagMat(['#facc15', '#1d4ed8', '#dc2626'], [2, 1, 1]) : flagMat([c.color, '#ffffff'], [1, 1]);
+    if (fm) flag(g, fm, 0.12, 1.72, 1.03);
+  }
+  if (c.has('raceNumber')) {
+    const nm = numberMat('13', '#ffffff', '#111111');
+    if (nm) {
+      const front = new THREE.Mesh(GEO.plane, nm);
+      front.scale.set(0.16, 0.13, 1);
+      front.position.set(0, 1.155, -0.6);
+      front.rotation.set(-0.2, Math.PI, 0);
+      g.add(front);
+      for (const sx of [-1, 1]) {
+        const side = new THREE.Mesh(GEO.plane, nm);
+        side.scale.set(0.17, 0.14, 1);
+        side.position.set(sx * 0.18, 0.81, 0.45);
+        side.rotation.y = sx * Math.PI / 2;
+        g.add(side);
+      }
+    }
+  }
+  if (c.has('crashBars')) {
+    for (const sx of [-1, 1]) {
+      const pts = [V(sx * 0.06, 0.72, -0.3), V(sx * 0.2, 0.62, -0.28), V(sx * 0.22, 0.42, -0.2), V(sx * 0.14, 0.3, -0.06)];
+      const bar = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.016, 8), c.chromeM);
+      bar.castShadow = true;
+      g.add(bar);
+    }
+    m(g, GEO.box, '#3f3f46', [0.24, 0.02, 0.36], [0, 0.27, 0.02], { metal: 0.7, rough: 0.4 }); // skid plate
+  }
+  if (c.has('flameTips')) {
+    const glow = mat('#ff7a1a', { emissive: '#ff5a00', emissiveIntensity: 2.5 });
+    m(g, GEO.cyl, '#111', [0.045, 0.01, 0.045], [0.2, 0.875, 0.875], { emissive: '#ff5a00', emissiveIntensity: 1.5 }).rotation.x = -1.2;
+    for (let i = 0; i < 3; i++) {
+      const f = new THREE.Mesh(GEO.cone, glow);
+      f.scale.set(0.04 - i * 0.01, 0.16 + i * 0.05, 0.04 - i * 0.01);
+      f.position.set(0.2, 0.9 + i * 0.02, 0.95 + i * 0.04);
+      f.rotation.x = 1.95;
+      g.add(f);
+    }
+  }
+  if (c.has('gold')) {
+    // gold chain draped on the bars and a jewelled emblem on the tank
+    for (let i = 0; i < 12; i++) {
+      const link = new THREE.Mesh(GEO.torus, c.chromeM);
+      link.scale.setScalar(0.018);
+      const t = i / 11;
+      link.position.set(-0.2 + t * 0.4, 1.17 - Math.sin(t * Math.PI) * 0.07, -0.47);
+      link.rotation.y = i % 2 ? Math.PI / 2 : 0;
+      g.add(link);
+    }
+    for (const sx of [-1, 1]) m(g, GEO.sphereLow, '#e0f2fe', [0.02, 0.035, 0.035], [sx * 0.185, 0.99, -0.26], { metal: 0.2, rough: 0.02, emissive: '#bae6fd', emissiveIntensity: 0.6 });
+  }
 }
 
 /** Metrocable gondola + hand bar the character hangs from. Local origin at the hands. */
