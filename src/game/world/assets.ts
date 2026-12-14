@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * Shared geometry/material caches. Every mesh in the game reuses these, so creating a
@@ -43,17 +45,43 @@ export function mat(color: string, o: MatOpts = {}): THREE.MeshStandardMaterial 
 
 export const GEO = {
   box: new THREE.BoxGeometry(1, 1, 1),
-  sphere: new THREE.SphereGeometry(1, 16, 12),
-  sphereLow: new THREE.SphereGeometry(1, 8, 6),
-  cyl: new THREE.CylinderGeometry(1, 1, 1, 14),
-  cylLow: new THREE.CylinderGeometry(1, 1, 1, 7),
-  cone: new THREE.ConeGeometry(1, 1, 12),
-  capsule: new THREE.CapsuleGeometry(1, 1, 4, 10),
-  torus: new THREE.TorusGeometry(1, 0.28, 8, 20),
-  wheel: new THREE.TorusGeometry(0.34, 0.11, 8, 18),
+  /** Box with softened edges for props, characters and vehicles (radius is relative to the unit box). */
+  rbox: new RoundedBoxGeometry(1, 1, 1, 3, 0.12),
+  sphere: new THREE.SphereGeometry(1, 32, 24),
+  sphereLow: new THREE.SphereGeometry(1, 16, 12),
+  cyl: new THREE.CylinderGeometry(1, 1, 1, 28),
+  cylLow: new THREE.CylinderGeometry(1, 1, 1, 12),
+  cone: new THREE.ConeGeometry(1, 1, 24),
+  capsule: new THREE.CapsuleGeometry(1, 1, 8, 20),
+  torus: new THREE.TorusGeometry(1, 0.28, 14, 36),
+  wheel: new THREE.TorusGeometry(0.34, 0.11, 14, 32),
   plane: new THREE.PlaneGeometry(1, 1),
-  coin: new THREE.CylinderGeometry(0.42, 0.42, 0.1, 18),
+  coin: new THREE.CylinderGeometry(0.42, 0.42, 0.1, 32),
 };
+
+/**
+ * Chaikin corner cutting: rounds a polygon's corners so extruded side profiles read
+ * as moulded plastic/metal instead of cut cardboard. Each pass doubles the points.
+ */
+export function roundPolygon<T extends [number, number]>(pts: T[], passes = 2, cut = 0.22): T[] {
+  let out = pts;
+  for (let p = 0; p < passes; p++) {
+    const next: T[] = [];
+    for (let i = 0; i < out.length; i++) {
+      const a = out[i];
+      const b = out[(i + 1) % out.length];
+      next.push([a[0] + (b[0] - a[0]) * cut, a[1] + (b[1] - a[1]) * cut] as T);
+      next.push([a[0] + (b[0] - a[0]) * (1 - cut), a[1] + (b[1] - a[1]) * (1 - cut)] as T);
+    }
+    out = next;
+  }
+  return out;
+}
+
+/** Smooth normals across soft edges while keeping real creases (faces meeting at > angle) sharp. */
+export function smoothNormals(geo: THREE.BufferGeometry, creaseDeg = 40) {
+  return toCreasedNormals(geo, THREE.MathUtils.degToRad(creaseDeg));
+}
 
 // ── procedural textures (no external files needed) ─────────────────────────────
 
