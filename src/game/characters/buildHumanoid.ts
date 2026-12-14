@@ -126,6 +126,70 @@ function shade(color: string, k: number) {
   return '#' + new THREE.Color(color).multiplyScalar(k).getHexString();
 }
 
+const printCacheTex = new Map<string, THREE.MeshStandardMaterial | null>();
+/** Screen-printed text/number on a transparent canvas (shirt graphics). */
+function printMat(text: string, ink: string, big: boolean) {
+  const key = `${text}|${ink}|${big}`;
+  if (printCacheTex.has(key)) return printCacheTex.get(key)!;
+  if (typeof document === 'undefined') {
+    printCacheTex.set(key, null);
+    return null;
+  }
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 160;
+  const g = c.getContext('2d')!;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  let size = big ? 130 : 96;
+  g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
+  while (g.measureText(text).width > 228 && size > 20) {
+    size -= 4;
+    g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
+  }
+  g.lineJoin = 'round';
+  g.lineWidth = 12;
+  g.strokeStyle = '#ffffff';
+  g.strokeText(text, 128, 84);
+  g.fillStyle = ink;
+  g.fillText(text, 128, 84);
+  // cracked-print texture: knock out a few specks
+  g.globalCompositeOperation = 'destination-out';
+  let seed = text.length * 97 + 13;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 260; i++) g.fillRect(rnd() * 256, rnd() * 160, 1.5 + rnd() * 2, 1 + rnd());
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.4, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 });
+  printCacheTex.set(key, m);
+  return m;
+}
+
+/** Rope-soled espadrille ("alpargata") with a canvas upper and laces crossing the ankle. */
+function alpargata(parent: THREE.Object3D, upper: THREE.Material, y: number, z: number) {
+  const g = new THREE.Group();
+  g.position.set(0, y, z);
+  parent.add(g);
+  const jute = mat('#c9a66b', { rough: 1 });
+  const sole = part(GEO.capsule, jute, 0.07, 0.17, 0.03, 0, -0.04, 0);
+  sole.rotation.x = Math.PI / 2;
+  sole.scale.set(0.07, 0.17, 0.03);
+  g.add(sole);
+  for (let i = 0; i < 5; i++) g.add(part(GEO.box, mat('#a8844d', { rough: 1 }), 0.142, 0.006, 0.01, 0, -0.04, -0.14 + i * 0.07));
+  const up = part(GEO.sphere, upper, 0.068, 0.05, 0.15, 0, 0.0, -0.03);
+  g.add(up);
+  const black = mat('#111111', { rough: 0.7 });
+  for (let i = 0; i < 3; i++) {
+    const lace = new THREE.Mesh(GEO.torus, black);
+    lace.scale.set(0.07, 0.07, 0.04);
+    lace.rotation.x = Math.PI / 2 + (i - 1) * 0.25;
+    lace.position.set(0, 0.06 + i * 0.04, 0.03);
+    lace.castShadow = true;
+    g.add(lace);
+  }
+  return g;
+}
+
 /** Chunky sneaker: rounded upper, white midsole, toe cap, laces, side swoosh and heel tab. */
 function sneaker(parent: THREE.Object3D, upper: THREE.Material, accent: THREE.Material, y: number, z: number) {
   const g = new THREE.Group();
@@ -216,7 +280,35 @@ export function buildHumanoid(look: CharacterLook): Rig {
       torso.add(part(GEO.box, stripe, 0.025, 0.44, 0.27 * belly, -0.205 * belly, 0.27, 0));
     }
   }
-  if (look.apron) torso.add(part(GEO.box, mat(look.apron), 0.3, 0.5, 0.03, 0, 0.12, -0.16 * belly));
+  if (look.apron) {
+    // curved cotton apron: bib on the chest, flared skirt, pocket, lace hem, neck strap and bow
+    const am = cloth(look.apron, 'cotton').clone();
+    am.side = THREE.DoubleSide;
+    const bib = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 10, 1, true, Math.PI - 0.55, 1.1), am);
+    bib.scale.set(0.215 * belly, 0.24, 0.16 * belly);
+    bib.position.set(0, 0.3, 0);
+    bib.castShadow = true;
+    torso.add(bib);
+    const skirtA = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.25, 1, 14, 1, true, Math.PI - 0.95, 1.9), am);
+    skirtA.scale.set(0.2 * belly, 0.42, 0.15 * belly);
+    skirtA.position.set(0, -0.04, -0.004);
+    skirtA.castShadow = true;
+    torso.add(skirtA);
+    const trim = mat('#ffffff', { rough: 0.8 });
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI - 0.9 + (i / 8) * 1.8;
+      torso.add(part(GEO.sphereLow, trim, 0.025, 0.02, 0.012, Math.sin(a) * 0.25 * belly, -0.25, Math.cos(a) * 0.19 * belly));
+    }
+    torso.add(part(GEO.box, cloth(shade(look.apron, 0.85), 'cotton'), 0.14, 0.09, 0.01, 0, 0.0, -0.165 * belly));
+    torso.add(part(GEO.box, trim, 0.14, 0.01, 0.012, 0, 0.045, -0.167 * belly));
+    for (const sx of [-1, 1]) {
+      const st = part(GEO.box, am, 0.025, 0.2, 0.015, sx * 0.07, 0.48, -0.1 * belly);
+      st.rotation.z = sx * 0.35;
+      torso.add(st);
+    }
+    for (const sx of [-1, 1]) torso.add(part(GEO.sphere, am, 0.05, 0.035, 0.02, sx * 0.04, 0.17, 0.165 * belly));
+    for (const sx of [-1, 1]) torso.add(part(GEO.box, am, 0.025, 0.12, 0.01, sx * 0.04, 0.1, 0.167 * belly).rotateZ(sx * 0.3));
+  }
   if (look.chain) {
     const chain = new THREE.Mesh(GEO.torus, gold);
     chain.scale.set(0.13, 0.15, 0.13);
@@ -288,6 +380,73 @@ export function buildHumanoid(look: CharacterLook): Rig {
     torso.add(ring);
     torso.add(part(GEO.box, sc, 0.08, 0.3, 0.03, 0.06, 0.32, -0.17 * belly));
   }
+  // ── per-character signature pieces
+  if (look.print) {
+    const R = 0.155 * belly;
+    if (look.print.front && !look.jacket && !look.apron && !look.vest) {
+      const pm = printMat(look.print.front, look.print.ink, false);
+      if (pm) {
+        const p = new THREE.Mesh(GEO.plane, pm);
+        p.scale.set(0.22 * belly, 0.14, 1);
+        p.position.set(0, 0.32, -R * 1.0 - 0.004);
+        p.rotation.y = Math.PI;
+        torso.add(p);
+      }
+    }
+    if (look.print.back && !look.silleta && !look.backpack) {
+      const pm = printMat(look.print.back, look.print.ink, true);
+      if (pm) {
+        const p = new THREE.Mesh(GEO.plane, pm);
+        p.scale.set(0.28 * belly, 0.18, 1);
+        p.position.set(0, 0.3, R * 1.0 + 0.004);
+        torso.add(p);
+      }
+    }
+  }
+  if (look.vest) {
+    // hi-vis vest: shell over the torso, reflective bands and the plate printed on the back
+    const vm = mat(look.vest, { rough: 0.55, emissive: look.vest, emissiveIntensity: 0.15 });
+    torso.add(part(SHAPES.torso, vm, 0.226 * belly, 0.46, 0.165 * belly, 0, 0.04, 0));
+    const refl = mat('#e5e7eb', { metal: 0.6, rough: 0.2, emissive: '#ffffff', emissiveIntensity: 0.2 });
+    for (const y of [0.14, 0.26]) torso.add(part(GEO.cyl, refl, 0.205 * belly, 0.025, 0.152 * belly, 0, y, 0));
+    const pm = printMat('NEA 13C', '#111111', false);
+    if (pm) {
+      const p = new THREE.Mesh(GEO.plane, pm);
+      p.scale.set(0.3 * belly, 0.13, 1);
+      p.position.set(0, 0.38, 0.172 * belly);
+      torso.add(p);
+    }
+  }
+  if (look.fannyPack) {
+    // "canguro" worn across the chest
+    const fm = cloth(look.fannyPack, 'synthetic');
+    const pack = part(GEO.capsule, fm, 0.06, 0.18, 0.05, 0.02, 0.34, -0.19 * belly);
+    pack.rotation.z = Math.PI / 2 - 0.45;
+    pack.scale.set(0.055, 0.12, 0.05);
+    torso.add(pack);
+    torso.add(part(GEO.box, mat('#d4d4d8', { metal: 0.8, rough: 0.3 }), 0.16, 0.008, 0.01, 0.02, 0.36, -0.24 * belly).rotateZ(0.45));
+    const strap = part(GEO.box, mat('#111111', { rough: 0.7 }), 0.03, 0.62, 0.02, 0.0, 0.3, -0.165 * belly);
+    strap.rotation.z = -0.8;
+    torso.add(strap);
+    const strapB = part(GEO.box, mat('#111111', { rough: 0.7 }), 0.03, 0.62, 0.02, 0.0, 0.3, 0.165 * belly);
+    strapB.rotation.z = -0.8;
+    torso.add(strapB);
+  }
+  if (look.towel) {
+    // small driver's towel folded over the right shoulder
+    const tw = cloth(look.towel, 'cotton');
+    torso.add(part(GEO.box, tw, 0.14, 0.03, 0.36 * belly, 0.17 * belly, 0.5, 0));
+    torso.add(part(GEO.box, tw, 0.13, 0.2, 0.025, 0.17 * belly, 0.4, -0.18 * belly));
+    torso.add(part(GEO.box, tw, 0.13, 0.26, 0.025, 0.17 * belly, 0.37, 0.18 * belly));
+    for (const z of [-0.18, 0.18]) torso.add(part(GEO.box, cloth('#2563eb', 'cotton'), 0.132, 0.02, 0.027, 0.17 * belly, z < 0 ? 0.33 : 0.28, z * belly));
+  }
+  if (look.bling) {
+    const med = part(GEO.cyl, gold, 0.075, 0.015, 0.075, 0, 0.26, -0.175 * belly);
+    med.rotation.x = Math.PI / 2;
+    torso.add(med);
+    torso.add(part(GEO.box, mat('#f8fafc', { metal: 0.3, rough: 0.05, emissive: '#bfdbfe', emissiveIntensity: 0.4 }), 0.04, 0.04, 0.01, 0, 0.26, -0.185 * belly).rotateZ(Math.PI / 4));
+  }
+
   const neck = joint(torso, 0, 0.5, 0);
   neck.add(part(GEO.cyl, skin, 0.06, 0.1, 0.06, 0, 0.03, 0));
   const head = joint(neck, 0, 0.1 + headS * 0.85, 0);
@@ -311,6 +470,17 @@ export function buildHumanoid(look: CharacterLook): Rig {
     head.add(lash);
     head.add(part(GEO.sphereLow, blush, headS * 0.17, headS * 0.1, headS * 0.04, sx * headS * 0.56, -headS * 0.15, -headS * 0.82));
   }
+  if (look.facePaint) {
+    const fp = mat(look.facePaint, { rough: 0.6 });
+    for (const sx of [-1, 1]) {
+      for (let k = 0; k < 2; k++) {
+        const st = part(GEO.box, fp, headS * 0.32, headS * 0.05, headS * 0.04, sx * headS * 0.55, -headS * (0.08 + k * 0.12), -headS * 0.84);
+        st.rotation.y = sx * 0.5;
+        st.rotation.z = sx * 0.15;
+        head.add(st);
+      }
+    }
+  }
   const browL = part(GEO.box, hairM, headS * 0.34, headS * 0.07, headS * 0.06, -headS * 0.36, headS * 0.42, -headS * 0.9);
   const browR = part(GEO.box, hairM, headS * 0.34, headS * 0.07, headS * 0.06, headS * 0.36, headS * 0.42, -headS * 0.9);
   head.add(browL, browR);
@@ -322,33 +492,89 @@ export function buildHumanoid(look: CharacterLook): Rig {
   // hair
   const hair = joint(head, 0, 0, 0);
   switch (look.hairStyle) {
-    case 'fade':
-      hair.add(part(GEO.sphere, hairM, headS * 1.03, headS * 0.6, headS * 1.0, 0, headS * 0.45, 0.01));
+    case 'fade': {
+      // short top, skin-fade sides, sideburns and a crisp line-up
+      hair.add(part(GEO.sphere, hairM, headS * 1.02, headS * 0.55, headS * 1.0, 0, headS * 0.5, 0.01));
+      const fadeM = mat(look.hair, { rough: 0.95, opacity: 0.45 });
+      hair.add(part(GEO.sphere, fadeM, headS * 1.015, headS * 0.75, headS * 1.0, 0, headS * 0.22, 0.02));
+      for (const sx of [-1, 1]) hair.add(part(GEO.box, hairM, headS * 0.06, headS * 0.32, headS * 0.16, sx * headS * 0.96, headS * 0.05, -headS * 0.18));
+      hair.add(part(GEO.box, hairM, headS * 0.9, headS * 0.06, headS * 0.08, 0, headS * 0.72, -headS * 0.78));
       break;
-    case 'mohawk':
-      hair.add(part(GEO.sphere, hairM, headS * 1.02, headS * 0.45, headS * 1.0, 0, headS * 0.55, 0.02));
-      for (let i = 0; i < 5; i++) hair.add(part(GEO.cone, mat('#e6c229', { rough: 0.8 }), headS * 0.16, headS * 0.55, headS * 0.16, 0, headS * 1.05, -headS * 0.6 + i * headS * 0.3));
+    }
+    case 'mohawk': {
+      // shaved sides with a design line, tall twisted crest with bleached tips
+      hair.add(part(GEO.sphere, mat(look.hair, { rough: 0.95, opacity: 0.5 }), headS * 1.015, headS * 0.62, headS * 1.0, 0, headS * 0.42, 0.02));
+      hair.add(part(GEO.box, hairM, headS * 0.42, headS * 0.35, headS * 1.7, 0, headS * 0.85, 0.02));
+      const tip = mat('#f2d14b', { rough: 0.7 });
+      for (let i = 0; i < 6; i++) {
+        const z = -headS * 0.75 + i * headS * 0.3;
+        const tuft = part(GEO.cone, hairM, headS * 0.17, headS * 0.42, headS * 0.17, 0, headS * 1.15, z);
+        tuft.rotation.x = 0.25;
+        hair.add(tuft);
+        hair.add(part(GEO.cone, tip, headS * 0.09, headS * 0.2, headS * 0.09, 0, headS * 1.42, z + headS * 0.06).rotateX(0.25));
+      }
+      for (const sx of [-1, 1]) {
+        const line = part(GEO.box, mat('#3a2a20', { rough: 0.9 }), headS * 0.02, headS * 0.04, headS * 0.5, sx * headS * 0.99, headS * 0.42, headS * 0.05);
+        line.rotation.x = 0.35;
+        hair.add(line);
+      }
       break;
+    }
     case 'long':
       hair.add(part(GEO.sphere, hairM, headS * 1.1, headS * 0.75, headS * 1.08, 0, headS * 0.35, 0.03));
       hair.add(part(GEO.capsule, hairM, headS * 0.85, headS * 1.6, headS * 0.45, 0, -headS * 1.0, headS * 0.55));
       for (const sx of [-1, 1]) hair.add(part(GEO.capsule, hairM, headS * 0.3, headS * 1.2, headS * 0.3, sx * headS * 0.85, -headS * 0.6, 0.0));
-      break;
-    case 'curly':
-      for (let i = 0; i < 11; i++) {
-        const a = (i / 11) * Math.PI * 2;
-        hair.add(part(GEO.sphereLow, hairM, headS * 0.38, headS * 0.38, headS * 0.38, Math.cos(a) * headS * 0.75, headS * 0.62, Math.sin(a) * headS * 0.75));
+      // layered locks and a side-swept fringe
+      for (let i = 0; i < 7; i++) hair.add(part(GEO.capsule, hairM, headS * 0.17, headS * 1.3, headS * 0.12, -headS * 0.66 + i * headS * 0.22, -headS * 1.1 - (i % 2) * headS * 0.15, headS * 0.85));
+      {
+        const fringe = part(GEO.capsule, hairM, headS * 0.2, headS * 0.55, headS * 0.12, -headS * 0.35, headS * 0.62, -headS * 0.82);
+        fringe.rotation.z = 1.1;
+        hair.add(fringe);
       }
-      hair.add(part(GEO.sphere, hairM, headS * 0.9, headS * 0.5, headS * 0.9, 0, headS * 0.75, 0));
       break;
+    case 'curly': {
+      hair.add(part(GEO.sphere, hairM, headS * 1.04, headS * 0.62, headS * 1.02, 0, headS * 0.48, 0.01));
+      let seed = 31;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 34; i++) {
+        const a = rnd() * Math.PI * 2;
+        const up = 0.15 + rnd() * 0.85;
+        const r = Math.sqrt(1 - up * up);
+        const cz = Math.sin(a) * r;
+        if (cz < -0.55 && up < 0.55) continue; // keep the forehead clear
+        const k = headS * (0.17 + rnd() * 0.07);
+        hair.add(part(GEO.sphereLow, hairM, k, k, k, Math.cos(a) * r * headS * 1.02, headS * (0.35 + up * 0.72), cz * headS * 1.02));
+      }
+      break;
+    }
     case 'bun':
       hair.add(part(GEO.sphere, hairM, headS * 1.05, headS * 0.7, headS * 1.04, 0, headS * 0.4, 0.03));
       hair.add(part(GEO.sphere, hairM, headS * 0.45, headS * 0.45, headS * 0.45, 0, headS * 0.95, headS * 0.55));
+      {
+        const tie = new THREE.Mesh(GEO.torus, mat(look.headband ?? '#e11d48', { rough: 0.5 }));
+        tie.scale.setScalar(headS * 0.3);
+        tie.position.set(0, headS * 0.78, headS * 0.42);
+        tie.rotation.x = -0.9;
+        hair.add(tie);
+        // a few loose strands framing the face
+        for (const sx of [-1, 1]) hair.add(part(GEO.capsule, hairM, headS * 0.05, headS * 0.25, headS * 0.05, sx * headS * 0.82, headS * 0.0, -headS * 0.45));
+      }
       break;
-    case 'braids':
-      hair.add(part(GEO.sphere, hairM, headS * 1.03, headS * 0.55, headS * 1.0, 0, headS * 0.5, 0.02));
-      for (let i = 0; i < 6; i++) hair.add(part(GEO.capsule, hairM, headS * 0.08, headS * 0.8, headS * 0.08, -headS * 0.5 + i * headS * 0.2, -headS * 0.2, headS * 0.8));
+    case 'braids': {
+      // cornrows on top running back into long box braids with coloured beads
+      hair.add(part(GEO.sphere, hairM, headS * 1.02, headS * 0.55, headS * 1.0, 0, headS * 0.5, 0.02));
+      const groove = mat(look.skin, { rough: 0.8 });
+      for (let i = 0; i < 5; i++) hair.add(part(GEO.box, groove, headS * 0.025, headS * 0.03, headS * 1.6, -headS * 0.4 + i * headS * 0.2, headS * 1.0 - Math.abs(i - 2) * headS * 0.07, headS * 0.05));
+      const beads = ['#facc15', '#ef4444', '#22c55e', '#ffffff'];
+      for (let i = 0; i < 8; i++) {
+        const x = -headS * 0.62 + i * headS * 0.18;
+        const br = part(GEO.capsule, hairM, headS * 0.075, headS * 1.0, headS * 0.075, x, -headS * 0.35, headS * 0.82);
+        br.rotation.x = 0.12;
+        hair.add(br);
+        hair.add(part(GEO.sphereLow, mat(beads[i % beads.length], { rough: 0.3, metal: 0.2 }), headS * 0.1, headS * 0.12, headS * 0.1, x, -headS * 1.35, headS * 0.94));
+      }
       break;
+    }
     case 'ponytail': {
       hair.add(part(GEO.sphere, hairM, headS * 1.05, headS * 0.72, headS * 1.04, 0, headS * 0.35, 0.03));
       const tail = part(GEO.capsule, hairM, headS * 0.22, headS * 0.9, headS * 0.22, 0, headS * 0.15, headS * 1.25);
@@ -378,6 +604,18 @@ export function buildHumanoid(look: CharacterLook): Rig {
     const hm = mat(look.helmet, { rough: 0.25, metal: 0.2 });
     head.add(part(GEO.sphere, hm, headS * 1.18, headS * 1.05, headS * 1.18, 0, headS * 0.25, 0.02));
     head.add(part(GEO.box, mat('#222', { rough: 0.2 }), headS * 1.2, headS * 0.08, headS * 0.1, 0, headS * 0.62, -headS * 1.08));
+    // flip-up smoked visor, centre stripe and the plate number on the back (Colombian rule)
+    const visor = part(GEO.sphere, mat('#1e293b', { rough: 0.05, metal: 0.5, opacity: 0.55 }), headS * 1.0, headS * 0.45, headS * 0.5, 0, headS * 0.55, -headS * 0.85);
+    visor.rotation.x = -0.6;
+    head.add(visor);
+    head.add(part(GEO.box, mat(shade(look.helmet, 0.6), { rough: 0.3 }), headS * 0.2, headS * 0.04, headS * 2.2, 0, headS * 1.29, 0.02).rotateX(0));
+    const hp = printMat('NEA13C', '#111111', false);
+    if (hp) {
+      const back = new THREE.Mesh(GEO.plane, hp);
+      back.scale.set(headS * 1.1, headS * 0.55, 1);
+      back.position.set(0, headS * 0.35, headS * 1.2);
+      head.add(back);
+    }
   }
   if (look.hat === 'aguadeno') {
     const straw = mat('#f1e2b4', { rough: 0.9 });
@@ -445,6 +683,43 @@ export function buildHumanoid(look: CharacterLook): Rig {
       for (let i = 0; i < 3; i++) el.add(part(GEO.cone, mat(look.nails, { rough: 0.2 }), 0.012, 0.06, 0.012, -0.03 + i * 0.03, -0.37, -0.02).rotateX(Math.PI));
     }
   }
+  if (look.watch) {
+    elbowL.add(part(GEO.cyl, mat('#111111', { rough: 0.6 }), 0.05, 0.03, 0.05, 0, -0.25, 0));
+    const face = part(GEO.box, mat(look.watch, { rough: 0.2, emissive: look.watch, emissiveIntensity: 0.5 }), 0.035, 0.035, 0.012, 0, -0.25, -0.05);
+    elbowL.add(face);
+  }
+  if (look.bling) {
+    for (const el of [elbowL, elbowR]) el.add(part(GEO.cyl, gold, 0.05, 0.02, 0.05, 0, -0.33, 0));
+  }
+  if (look.tray) {
+    // wicker basket of fresh empanadas with a checked cloth
+    const basket = joint(elbowL, 0, -0.36, -0.12);
+    basket.add(part(GEO.cyl, mat('#b7864b', { rough: 1 }), 0.16, 0.08, 0.12, 0, 0, 0));
+    basket.add(part(GEO.cyl, mat('#8a5f2f', { rough: 1 }), 0.165, 0.02, 0.125, 0, 0.04, 0));
+    const handle = new THREE.Mesh(GEO.torus, mat('#8a5f2f', { rough: 1 }));
+    handle.scale.set(0.15, 0.14, 0.1);
+    handle.position.y = 0.04;
+    handle.castShadow = true;
+    basket.add(handle);
+    basket.add(part(GEO.box, mat('#ef4444', { rough: 0.8 }), 0.22, 0.01, 0.16, 0.02, 0.045, 0.02).rotateY(0.3));
+    const crust = mat('#e0a04a', { rough: 0.7 });
+    for (let i = 0; i < 5; i++) {
+      const e = part(GEO.sphere, crust, 0.055, 0.03, 0.035, -0.08 + i * 0.04, 0.07, -0.02 + (i % 2) * 0.05);
+      e.rotation.y = i * 0.7;
+      basket.add(e);
+    }
+  }
+  if (look.umbrella) {
+    // closed umbrella hanging by its hook from the forearm
+    const u = joint(elbowL, -0.07, -0.16, 0);
+    const hook = new THREE.Mesh(GEO.torus, mat('#5a3416', { rough: 0.5 }));
+    hook.scale.set(0.045, 0.045, 0.05);
+    hook.castShadow = true;
+    u.add(hook);
+    u.add(part(GEO.cyl, mat('#71717a', { metal: 0.8, rough: 0.3 }), 0.008, 0.2, 0.008, 0.045, -0.1, 0));
+    u.add(part(GEO.cone, mat(look.umbrella, { rough: 0.6 }), 0.035, 0.5, 0.035, 0.045, -0.42, 0).rotateX(Math.PI));
+    u.add(part(GEO.cyl, mat(look.umbrella, { rough: 0.6 }), 0.012, 0.03, 0.012, 0.045, -0.32, 0));
+  }
   let bag: THREE.Group | undefined;
   if (look.bag) {
     bag = joint(shoulderR, 0.06, -0.05, 0);
@@ -476,7 +751,8 @@ export function buildHumanoid(look: CharacterLook): Rig {
     } else {
       kn.add(part(GEO.cyl, mat('#fafafa', { rough: 0.8 }), 0.06, 0.06, 0.06, 0, -0.35, 0)); // socks
     }
-    sneaker(kn, shoes, shoeAccent, -0.42, -0.05);
+    if (look.alpargatas) alpargata(kn, cloth(look.shoes, 'cotton'), -0.42, -0.05);
+    else sneaker(kn, shoes, shoeAccent, -0.42, -0.05);
   }
   if (look.skirt) hips.add(part(GEO.cone, mat(look.skirt), 0.3, 0.42, 0.26, 0, -0.18, 0).rotateX(0));
 

@@ -49,6 +49,26 @@ export interface CharacterLook {
   leggings?: boolean;
   /** iris colour */
   eyes?: string;
+  /** printed graphic on the shirt: front text and/or a number on the back */
+  print?: { front?: string; back?: string; ink: string };
+  /** cross-body bum bag ("canguro") */
+  fannyPack?: string;
+  /** reflective vest with the plate number printed on the back (moto rule) */
+  vest?: string;
+  /** wicker basket of empanadas carried in the left hand */
+  tray?: boolean;
+  /** driver's towel over the right shoulder */
+  towel?: string;
+  /** closed umbrella hanging from the left forearm */
+  umbrella?: string;
+  /** rope-soled espadrilles instead of sneakers */
+  alpargatas?: boolean;
+  /** stadium face paint stripes on the cheeks */
+  facePaint?: string;
+  /** sports watch on the left wrist */
+  watch?: string;
+  /** rings and a big medallion */
+  bling?: boolean;
 }
 
 /** Alternative look for a character, bought separately in the character list. */
@@ -80,7 +100,7 @@ export const NEA: CharacterDef = {
   outfits: [
     { id: 'verdolaga', name: 'Pinta verdolaga', price: 800, look: { jacket: '#0f7a3a', jacketStripe: '#ffffff', cap: '#0f7a3a', shoeAccent: '#16a34a', shirtPattern: 'jersey', patternColor: '#0f7a3a' } },
     { id: 'domingo', name: 'Pinta de domingo', price: 1200, look: { jacket: undefined, shirt: '#f8fafc', shirtPattern: 'tropical', patternColor: '#0ea5e9', pants: '#d6c7a1', shoes: '#7c4a21', shoeAccent: '#5a3416', cap: undefined, hairStyle: 'fade' } },
-    { id: 'noche', name: 'Pinta de rumba', price: 2000, look: { jacket: '#111111', jacketStripe: '#ff2e88', shirt: '#ff2e88', pants: '#111111', shoes: '#111111', shoeAccent: '#ff2e88', cap: '#ff2e88', glasses: '#ff2e88' } },
+    { id: 'noche', name: 'Pinta de rumba', price: 2000, look: { jacket: '#111111', jacketStripe: '#ff2e88', shirt: '#ff2e88', pants: '#111111', shoes: '#111111', shoeAccent: '#ff2e88', cap: '#ff2e88', glasses: '#ff2e88', print: { front: 'RUMBA', ink: '#111111' } } },
     { id: 'friolento', name: 'Friolento de la loma', price: 1500, look: { jacket: '#334155', jacketStripe: '#94a3b8', scarf: '#dc2626', cap: '#dc2626', capBackwards: false, pants: '#1e3a8a' } },
   ],
   look: {
@@ -98,6 +118,8 @@ export const NEA: CharacterDef = {
     chain: true,
     glasses: '#0ea5e9',
     headScale: 1.15,
+    print: { front: 'PARCE', ink: '#16a34a' },
+    fannyPack: '#111827',
   },
 };
 
@@ -138,7 +160,7 @@ export const CHARACTERS: CharacterDef[] = [
     perk: 'La Moto DT dura 2 s más',
     outfits: [
       { id: 'lluvia', name: 'Impermeable de aguacero', price: 900, look: { jacket: '#facc15', jacketStripe: '#111827', helmet: '#111827', pants: '#facc15' } },
-      { id: 'domiciliario', name: 'Domiciliario', price: 1400, look: { jacket: '#ef4444', jacketStripe: '#ffffff', backpack: '#ef4444', helmet: '#ffffff' } },
+      { id: 'domiciliario', name: 'Domiciliario', price: 1400, look: { jacket: '#ef4444', jacketStripe: '#ffffff', backpack: '#ef4444', helmet: '#ffffff', vest: undefined } },
     ],
     look: {
       skin: '#a8704a',
@@ -152,6 +174,7 @@ export const CHARACTERS: CharacterDef[] = [
       helmet: '#facc15',
       mustache: true,
       headScale: 1.1,
+      vest: '#d9f20f',
     },
   },
   {
@@ -177,6 +200,7 @@ export const CHARACTERS: CharacterDef[] = [
       lips: '#b91c1c',
       headScale: 1.12,
       skirt: '#ef4444',
+      tray: true,
     },
   },
   {
@@ -204,6 +228,8 @@ export const CHARACTERS: CharacterDef[] = [
       headphones: '#f5f5f5',
       glasses: '#f0abfc',
       headScale: 1.12,
+      bling: true,
+      print: { front: 'DALE', back: '13', ink: '#f0abfc' },
     },
   },
   {
@@ -229,6 +255,8 @@ export const CHARACTERS: CharacterDef[] = [
       capBackwards: false,
       shorts: true,
       headScale: 1.12,
+      fannyPack: '#1f2937',
+      print: { front: 'MDE', ink: '#ffffff' },
     },
   },
   {
@@ -253,6 +281,7 @@ export const CHARACTERS: CharacterDef[] = [
       belly: 1.35,
       hat: 'aguadeno',
       headScale: 1.1,
+      towel: '#f8fafc',
     },
   },
   {
@@ -281,6 +310,7 @@ export const CHARACTERS: CharacterDef[] = [
       skirt: '#4c1d95',
       headScale: 1.1,
       height: 0.94,
+      umbrella: '#1e3a8a',
     },
   },
   {
@@ -303,6 +333,7 @@ export const CHARACTERS: CharacterDef[] = [
       ruana: '#5b4636',
       carriel: true,
       headScale: 1.1,
+      alpargatas: true,
     },
     outfits: [
       { id: 'ruana-gris', name: 'Ruana gris de lana', price: 900, look: { ruana: '#8b8b8b' } },
@@ -329,6 +360,7 @@ export const CHARACTERS: CharacterDef[] = [
       skirt: '#16a34a',
       hat: 'aguadeno',
       silleta: true,
+      alpargatas: true,
       earrings: true,
       lips: '#be123c',
       headScale: 1.1,
@@ -359,10 +391,12 @@ export const CHARACTERS: CharacterDef[] = [
       headband: '#0f7a3a',
       scarf: '#0f7a3a',
       headScale: 1.12,
+      facePaint: '#0f7a3a',
+      print: { back: '10', ink: '#0f7a3a' },
     },
     outfits: [
-      { id: 'rojo', name: 'Camiseta roja', price: 1200, look: { patternColor: '#b91c1c', headband: '#b91c1c', scarf: '#b91c1c', shoeAccent: '#b91c1c' } },
-      { id: 'seleccion', name: 'Camiseta amarilla', price: 1800, look: { shirt: '#facc15', shirtPattern: undefined, pants: '#1e3a8a', shorts: true, headband: '#dc2626', scarf: '#1e3a8a' } },
+      { id: 'rojo', name: 'Camiseta roja', price: 1200, look: { patternColor: '#b91c1c', headband: '#b91c1c', scarf: '#b91c1c', shoeAccent: '#b91c1c', facePaint: '#b91c1c', print: { back: '10', ink: '#b91c1c' } } },
+      { id: 'seleccion', name: 'Camiseta amarilla', price: 1800, look: { shirt: '#facc15', shirtPattern: undefined, pants: '#1e3a8a', shorts: true, headband: '#dc2626', scarf: '#1e3a8a', facePaint: '#facc15', print: { back: '10', ink: '#1e3a8a' } } },
     ],
   },
   {
@@ -384,6 +418,7 @@ export const CHARACTERS: CharacterDef[] = [
       headband: '#f97316',
       headphones: '#111827',
       headScale: 1.1,
+      watch: '#f97316',
     },
     outfits: [
       { id: 'neon', name: 'Neón de madrugada', price: 1400, look: { shirt: '#a3e635', pants: '#4c1d95', shoeAccent: '#a3e635', headband: '#a3e635' } },
@@ -404,6 +439,8 @@ export function lookFor(def: CharacterDef, outfitId: string | undefined): Charac
 
 export type MotoDecal = 'none' | 'flames' | 'stripes' | 'checker' | 'camo' | 'tricolor' | 'flowers';
 
+export type MotoExtra = 'trunk' | 'flag' | 'tassels' | 'flowerRack' | 'sackRack' | 'gold' | 'raceNumber' | 'flameTips' | 'crashBars';
+
 export interface MotoSkin {
   id: string;
   name: string;
@@ -413,16 +450,20 @@ export interface MotoSkin {
   /** graphic painted on the tank and side panels */
   decal?: MotoDecal;
   decalColor?: string;
+  /** add-ons that make each skin its own bike */
+  extras?: MotoExtra[];
+  /** rim colour (default polished aluminium) */
+  rims?: string;
 }
 
 export const MOTO_SKINS: MotoSkin[] = [
   { id: 'clasica', name: 'DT Clásica', color: '#e11d48', accent: '#f8fafc', price: 0 },
-  { id: 'amarilla', name: 'DT Amarilla Taxi', color: '#facc15', accent: '#111827', price: 1200, decal: 'checker', decalColor: '#111827' },
-  { id: 'verde', name: 'DT Verdolaga', color: '#16a34a', accent: '#ffffff', price: 2000, decal: 'stripes', decalColor: '#ffffff' },
-  { id: 'roja', name: 'DT Poderosa', color: '#b91c1c', accent: '#1d4ed8', price: 2000, decal: 'stripes', decalColor: '#1d4ed8' },
-  { id: 'llamas', name: 'DT Llamas', color: '#111827', accent: '#f97316', price: 3000, decal: 'flames', decalColor: '#f97316' },
-  { id: 'monte', name: 'DT Trochera', color: '#4d5d2f', accent: '#d6cfc0', price: 3000, decal: 'camo', decalColor: '#2f3a1d' },
-  { id: 'tricolor', name: 'DT Tricolor', color: '#facc15', accent: '#1d4ed8', price: 4000, decal: 'tricolor', decalColor: '#dc2626' },
-  { id: 'feria', name: 'DT de la Feria', color: '#f8fafc', accent: '#16a34a', price: 4500, decal: 'flowers', decalColor: '#e11d48' },
-  { id: 'dorada', name: 'DT Dorada Bling-Bling', color: '#d4a017', accent: '#111', price: 7000, decal: 'stripes', decalColor: '#111' },
+  { id: 'amarilla', name: 'DT Amarilla Taxi', color: '#facc15', accent: '#111827', price: 1200, decal: 'checker', decalColor: '#111827', extras: ['trunk', 'tassels'] },
+  { id: 'verde', name: 'DT Verdolaga', color: '#16a34a', accent: '#ffffff', price: 2000, decal: 'stripes', decalColor: '#ffffff', extras: ['flag', 'raceNumber'], rims: '#16a34a' },
+  { id: 'roja', name: 'DT Poderosa', color: '#b91c1c', accent: '#1d4ed8', price: 2000, decal: 'stripes', decalColor: '#1d4ed8', extras: ['raceNumber', 'crashBars'], rims: '#1d4ed8' },
+  { id: 'llamas', name: 'DT Llamas', color: '#111827', accent: '#f97316', price: 3000, decal: 'flames', decalColor: '#f97316', extras: ['flameTips'], rims: '#f97316' },
+  { id: 'monte', name: 'DT Trochera', color: '#4d5d2f', accent: '#d6cfc0', price: 3000, decal: 'camo', decalColor: '#2f3a1d', extras: ['sackRack', 'crashBars'], rims: '#27272a' },
+  { id: 'tricolor', name: 'DT Tricolor', color: '#facc15', accent: '#1d4ed8', price: 4000, decal: 'tricolor', decalColor: '#dc2626', extras: ['tassels', 'flag'] },
+  { id: 'feria', name: 'DT de la Feria', color: '#f8fafc', accent: '#16a34a', price: 4500, decal: 'flowers', decalColor: '#e11d48', extras: ['flowerRack', 'tassels'], rims: '#16a34a' },
+  { id: 'dorada', name: 'DT Dorada Bling-Bling', color: '#d4a017', accent: '#111', price: 7000, decal: 'stripes', decalColor: '#111', extras: ['gold', 'tassels'], rims: '#d4a017' },
 ];
