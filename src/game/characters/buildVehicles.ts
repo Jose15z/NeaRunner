@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GEO, mat } from '../world/assets';
+import { GEO, mat, roundPolygon, smoothNormals } from '../world/assets';
 import { patternTexture } from '../world/textures';
 import type { MotoDecal, MotoExtra } from '../data/characters';
 
@@ -39,19 +39,19 @@ function tube(g: THREE.Object3D, material: THREE.Material, r: number, a: THREE.V
 }
 
 /** Side profile (y, z in the moto's frame) extruded symmetrically across x. */
-function profile(pts: [number, number][], width: number, bevel = 0.03) {
+function profile(raw: [number, number][], width: number, bevel = 0.03) {
+  const pts = roundPolygon(raw, 2, 0.2);
   const sh = new THREE.Shape();
   // shape x = -z (front to the right), shape y = y
   sh.moveTo(-pts[0][1], pts[0][0]);
   for (const [y, z] of pts.slice(1)) sh.lineTo(-z, y);
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 6 });
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 5, curveSegments: 6 });
   geo.translate(0, 0, -(width - bevel * 2) / 2);
   geo.rotateY(Math.PI / 2);
   // ExtrudeGeometry UVs are in shape units; scale them so decals read at a sensible size
   const uv = geo.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.6, uv.getY(i) * 1.6);
-  geo.computeVertexNormals();
-  return geo;
+  return smoothNormals(geo, 50);
 }
 
 let _plate: THREE.MeshStandardMaterial | null | undefined;
@@ -117,7 +117,7 @@ function wheel(front: boolean, rimColor = '#c9ccd1') {
   if (front) {
     const disc = m(w, GEO.cyl, '#9ca3af', [0.14, 0.008, 0.14], [-0.075, 0, 0], { metal: 0.95, rough: 0.35 });
     disc.rotation.z = Math.PI / 2;
-    m(w, GEO.box, '#1f2937', [0.04, 0.09, 0.07], [-0.085, 0.09, 0.1], { metal: 0.5, rough: 0.4 });
+    m(w, GEO.rbox, '#1f2937', [0.04, 0.09, 0.07], [-0.085, 0.09, 0.1], { metal: 0.5, rough: 0.4 });
   } else {
     const sprocket = m(w, GEO.cyl, '#52525b', [0.12, 0.012, 0.12], [0.075, 0, 0], { metal: 0.8, rough: 0.4 });
     sprocket.rotation.z = Math.PI / 2;
@@ -158,13 +158,13 @@ export function buildMoto(color: string, accent: string, decal?: MotoDecal, deca
     tube(g, mat('#27272a', { rough: 0.9 }), 0.034, axle.clone().lerp(top, 0.55), axle.clone().lerp(top, 0.78), GEO.cylLow);
     tube(g, alloy, 0.03, axle.clone().lerp(top, 0.78), top);
   }
-  m(g, GEO.box, '#3f3f46', [0.28, 0.04, 0.09], [0, 0.98, -0.53], { metal: 0.7, rough: 0.3 });
-  m(g, GEO.box, '#3f3f46', [0.28, 0.04, 0.09], [0, 1.1, -0.49], { metal: 0.7, rough: 0.3 });
+  m(g, GEO.rbox, '#3f3f46', [0.28, 0.04, 0.09], [0, 0.98, -0.53], { metal: 0.7, rough: 0.3 });
+  m(g, GEO.rbox, '#3f3f46', [0.28, 0.04, 0.09], [0, 1.1, -0.49], { metal: 0.7, rough: 0.3 });
   // handlebar with crossbar pad, grips, levers and handguards
   const bar = tube(g, chromeM, 0.014, V(-0.38, 1.2, -0.44), V(0.38, 1.2, -0.44));
   bar.name = 'bar';
   for (const sx of [-1, 1]) tube(g, chromeM, 0.014, V(sx * 0.1, 1.12, -0.48), V(sx * 0.2, 1.2, -0.44));
-  m(g, GEO.box, accent, [0.2, 0.05, 0.05], [0, 1.24, -0.45], { rough: 0.6 });
+  m(g, GEO.rbox, accent, [0.2, 0.05, 0.05], [0, 1.24, -0.45], { rough: 0.6 });
   for (const sx of [-1, 1]) {
     tube(g, black, 0.022, V(sx * 0.3, 1.2, -0.44), V(sx * 0.42, 1.2, -0.44));
     tube(g, alloy, 0.006, V(sx * 0.22, 1.21, -0.46), V(sx * 0.36, 1.2, -0.52));
@@ -197,15 +197,15 @@ export function buildMoto(color: string, accent: string, decal?: MotoDecal, deca
   const engine = new THREE.Group();
   engine.position.set(0, 0.48, 0.0);
   g.add(engine);
-  m(engine, GEO.box, '#71717a', [0.24, 0.2, 0.34], [0, -0.06, 0.04], { metal: 0.7, rough: 0.35 });
+  m(engine, GEO.rbox, '#71717a', [0.24, 0.2, 0.34], [0, -0.06, 0.04], { metal: 0.7, rough: 0.35 });
   const cover = m(engine, GEO.cyl, '#d4d4d8', [0.11, 0.04, 0.11], [0.13, -0.05, 0.02], { metal: 0.9, rough: 0.2 });
   cover.rotation.z = Math.PI / 2;
   const cyl = new THREE.Group();
   cyl.position.set(0, 0.08, -0.04);
   cyl.rotation.x = 0.28;
   engine.add(cyl);
-  for (let i = 0; i < 7; i++) m(cyl, GEO.box, '#52525b', [0.22, 0.014, 0.2], [0, i * 0.03, 0], { metal: 0.75, rough: 0.4 });
-  m(cyl, GEO.box, '#3f3f46', [0.12, 0.22, 0.12], [0, 0.1, 0], { metal: 0.6, rough: 0.4 });
+  for (let i = 0; i < 7; i++) m(cyl, GEO.rbox, '#52525b', [0.22, 0.014, 0.2], [0, i * 0.03, 0], { metal: 0.75, rough: 0.4 });
+  m(cyl, GEO.rbox, '#3f3f46', [0.12, 0.22, 0.12], [0, 0.1, 0], { metal: 0.6, rough: 0.4 });
   m(cyl, GEO.cyl, '#d4d4d8', [0.015, 0.06, 0.015], [0, 0.25, 0], { metal: 0.95, rough: 0.15 });
   m(engine, GEO.cyl, '#a1a1aa', [0.045, 0.12, 0.045], [0, 0.18, 0.16], { metal: 0.8, rough: 0.3 }).rotation.x = Math.PI / 2;
   m(engine, GEO.sphereLow, '#27272a', [0.06, 0.07, 0.08], [0, 0.18, 0.27], { rough: 0.8 });
@@ -214,7 +214,7 @@ export function buildMoto(color: string, accent: string, decal?: MotoDecal, deca
   // ── expansion chamber: header → fat belly → cone → silencer, on the right
   const pipe = new THREE.CatmullRomCurve3([V(0, 0.68, -0.18), V(0.04, 0.62, -0.32), V(0.12, 0.42, -0.3), V(0.17, 0.36, -0.08), V(0.19, 0.4, 0.14), V(0.2, 0.6, 0.38), V(0.2, 0.76, 0.52)]);
   const pipeM = mat('#3f3f46', { metal: 0.85, rough: 0.35 });
-  const header = new THREE.Mesh(new THREE.TubeGeometry(pipe, 40, 0.045, 10), pipeM);
+  const header = new THREE.Mesh(new THREE.TubeGeometry(pipe, 64, 0.045, 16), pipeM);
   header.castShadow = true;
   g.add(header);
   tube(g, pipeM, 0.075, V(0.17, 0.37, -0.1), V(0.19, 0.44, 0.22), GEO.capsule).scale.y = 0.24;
@@ -245,7 +245,7 @@ export function buildMoto(color: string, accent: string, decal?: MotoDecal, deca
   g.add(tank);
   m(g, GEO.cyl, '#d4d4d8', [0.04, 0.02, 0.04], [0, 1.1, -0.28], { metal: 0.9, rough: 0.2 });
   for (const sx of [-1, 1]) {
-    const pad = m(g, GEO.box, '#111', [0.01, 0.12, 0.22], [sx * 0.185, 0.97, -0.14], { rough: 0.9 });
+    const pad = m(g, GEO.rbox, '#111', [0.01, 0.12, 0.22], [sx * 0.185, 0.97, -0.14], { rough: 0.9 });
     pad.rotation.x = 0.1;
     // number side cover in the skin's paint with a white number oval
     const side = new THREE.Mesh(profile([[0.66, 0.3], [0.94, 0.24], [0.94, 0.62], [0.82, 0.68], [0.66, 0.48]], 0.04, 0.012), paint);
@@ -257,11 +257,11 @@ export function buildMoto(color: string, accent: string, decal?: MotoDecal, deca
   const seat = new THREE.Mesh(profile([[0.94, 0.0], [1.02, 0.08], [1.0, 0.82], [0.95, 0.88], [0.92, 0.7]], 0.3, 0.05), mat('#1a1a1a', { rough: 0.85 }));
   seat.castShadow = true;
   g.add(seat);
-  m(g, GEO.box, accent, [0.31, 0.012, 0.6], [0, 0.95, 0.42], { rough: 0.7 });
+  m(g, GEO.rbox, accent, [0.31, 0.012, 0.6], [0, 0.95, 0.42], { rough: 0.7 });
   const tail = new THREE.Mesh(profile([[0.9, 0.82], [1.0, 0.86], [1.06, 1.15], [1.02, 1.18], [0.9, 1.0]], 0.2, 0.02), accentM);
   tail.castShadow = true;
   g.add(tail);
-  m(g, GEO.box, '#b91c1c', [0.1, 0.04, 0.03], [0, 1.01, 1.12], { emissive: '#ff2a2a', emissiveIntensity: 1.5 });
+  m(g, GEO.rbox, '#b91c1c', [0.1, 0.04, 0.03], [0, 1.01, 1.12], { emissive: '#ff2a2a', emissiveIntensity: 1.5 });
   // plate on its bracket
   const plate = m(g, GEO.box, '#f7c600', [0.2, 0.13, 0.01], [0, 0.9, 1.1]);
   plate.rotation.x = -0.25;
@@ -272,7 +272,7 @@ export function buildMoto(color: string, accent: string, decal?: MotoDecal, deca
   for (const sx of [-1, 1]) {
     m(g, GEO.sphereLow, '#f59e0b', [0.025, 0.02, 0.03], [sx * 0.13, 0.98, 1.06], { emissive: '#f59e0b', emissiveIntensity: 0.6 });
     // footpegs
-    m(g, GEO.box, '#52525b', [0.12, 0.025, 0.04], [sx * 0.17, 0.4, 0.14], { metal: 0.7, rough: 0.4 });
+    m(g, GEO.rbox, '#52525b', [0.12, 0.025, 0.04], [sx * 0.17, 0.4, 0.14], { metal: 0.7, rough: 0.4 });
   }
   addExtras(g, { has, color, accent, decalColor: decalColor ?? accent, chromeM, black });
 
@@ -364,10 +364,10 @@ function addExtras(g: THREE.Group, c: ExtraCtx) {
   if (c.has('trunk')) {
     // top box ("baúl") of the delivery bikes
     rack();
-    m(g, GEO.box, c.accent, [0.38, 0.28, 0.34], [0, 1.25, 1.05], { rough: 0.45 });
-    m(g, GEO.box, c.color, [0.385, 0.05, 0.345], [0, 1.33, 1.05], { rough: 0.4 });
-    m(g, GEO.box, '#dc2626', [0.16, 0.04, 0.01], [0, 1.2, 1.225], { emissive: '#ff2a2a', emissiveIntensity: 0.8 });
-    m(g, GEO.box, '#a1a1aa', [0.06, 0.03, 0.02], [0, 1.31, 1.225], { metal: 0.8, rough: 0.3 });
+    m(g, GEO.rbox, c.accent, [0.38, 0.28, 0.34], [0, 1.25, 1.05], { rough: 0.45 });
+    m(g, GEO.rbox, c.color, [0.385, 0.05, 0.345], [0, 1.33, 1.05], { rough: 0.4 });
+    m(g, GEO.rbox, '#dc2626', [0.16, 0.04, 0.01], [0, 1.2, 1.225], { emissive: '#ff2a2a', emissiveIntensity: 0.8 });
+    m(g, GEO.rbox, '#a1a1aa', [0.06, 0.03, 0.02], [0, 1.31, 1.225], { metal: 0.8, rough: 0.3 });
   }
   if (c.has('sackRack')) {
     rack();
@@ -437,11 +437,11 @@ function addExtras(g: THREE.Group, c: ExtraCtx) {
   if (c.has('crashBars')) {
     for (const sx of [-1, 1]) {
       const pts = [V(sx * 0.06, 0.72, -0.3), V(sx * 0.2, 0.62, -0.28), V(sx * 0.22, 0.42, -0.2), V(sx * 0.14, 0.3, -0.06)];
-      const bar = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.016, 8), c.chromeM);
+      const bar = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 32, 0.016, 12), c.chromeM);
       bar.castShadow = true;
       g.add(bar);
     }
-    m(g, GEO.box, '#3f3f46', [0.24, 0.02, 0.36], [0, 0.27, 0.02], { metal: 0.7, rough: 0.4 }); // skid plate
+    m(g, GEO.rbox, '#3f3f46', [0.24, 0.02, 0.36], [0, 0.27, 0.02], { metal: 0.7, rough: 0.4 }); // skid plate
   }
   if (c.has('flameTips')) {
     const glow = mat('#ff7a1a', { emissive: '#ff5a00', emissiveIntensity: 2.5 });
@@ -471,17 +471,17 @@ function addExtras(g: THREE.Group, c: ExtraCtx) {
 /** Metrocable gondola + hand bar the character hangs from. Local origin at the hands. */
 export function buildCableRig() {
   const g = new THREE.Group();
-  m(g, GEO.box, '#333', [0.9, 0.05, 0.05], [0, 0, 0], { metal: 0.7, rough: 0.3 });
-  m(g, GEO.box, '#555', [0.05, 0.5, 0.05], [0, 0.25, 0]);
+  m(g, GEO.rbox, '#333', [0.9, 0.05, 0.05], [0, 0, 0], { metal: 0.7, rough: 0.3 });
+  m(g, GEO.rbox, '#555', [0.05, 0.5, 0.05], [0, 0.25, 0]);
   const cabin = new THREE.Group();
   cabin.position.y = 1.3;
-  m(cabin, GEO.box, '#f2b705', [1.9, 1.5, 1.9], [0, 0, 0], { rough: 0.3 });
-  m(cabin, GEO.box, '#0f172a', [1.95, 0.6, 1.95], [0, 0.15, 0], { rough: 0.05, metal: 0.4 });
-  m(cabin, GEO.box, '#eee', [2.0, 0.12, 2.0], [0, 0.8, 0]);
-  m(cabin, GEO.box, '#777', [0.08, 1.2, 0.08], [0, 1.4, 0]);
-  m(cabin, GEO.box, '#444', [0.4, 0.25, 0.6], [0, 2.0, 0]);
+  m(cabin, GEO.rbox, '#f2b705', [1.9, 1.5, 1.9], [0, 0, 0], { rough: 0.3 });
+  m(cabin, GEO.rbox, '#0f172a', [1.95, 0.6, 1.95], [0, 0.15, 0], { rough: 0.05, metal: 0.4 });
+  m(cabin, GEO.rbox, '#eee', [2.0, 0.12, 2.0], [0, 0.8, 0]);
+  m(cabin, GEO.rbox, '#777', [0.08, 1.2, 0.08], [0, 1.4, 0]);
+  m(cabin, GEO.rbox, '#444', [0.4, 0.25, 0.6], [0, 2.0, 0]);
   g.add(cabin);
   // short stretch of cable just around the gondola
-  m(g, GEO.box, '#111', [0.04, 0.04, 14], [0, 3.4, 0]);
+  m(g, GEO.rbox, '#111', [0.04, 0.04, 14], [0, 3.4, 0]);
   return g;
 }

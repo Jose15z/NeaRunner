@@ -21,20 +21,20 @@ export function buildPickupModel(type: PowerUpType): THREE.Group {
   const g = new THREE.Group();
   switch (type) {
     case 'metrocable':
-      add(g, GEO.box, '#ffcf33', [0.7, 0.55, 0.6], [0, 0, 0], { rough: 0.3 });
-      add(g, GEO.box, '#1e293b', [0.72, 0.25, 0.5], [0, 0.08, 0], { rough: 0.1 });
-      add(g, GEO.box, '#666', [0.05, 0.5, 0.05], [0, 0.5, 0]);
-      add(g, GEO.box, '#222', [1.4, 0.04, 0.04], [0, 0.75, 0]);
+      add(g, GEO.rbox, '#ffcf33', [0.7, 0.55, 0.6], [0, 0, 0], { rough: 0.3 });
+      add(g, GEO.rbox, '#1e293b', [0.72, 0.25, 0.5], [0, 0.08, 0], { rough: 0.1 });
+      add(g, GEO.rbox, '#666', [0.05, 0.5, 0.05], [0, 0.5, 0]);
+      add(g, GEO.rbox, '#222', [1.4, 0.04, 0.04], [0, 0.75, 0]);
       break;
     case 'moto':
-      add(g, GEO.box, '#ff3b3b', [0.25, 0.25, 0.8], [0, 0, 0], { rough: 0.3, metal: 0.4 });
+      add(g, GEO.rbox, '#ff3b3b', [0.25, 0.25, 0.8], [0, 0, 0], { rough: 0.3, metal: 0.4 });
       for (const z of [-0.4, 0.4]) add(g, GEO.wheel, '#111', [0.8, 0.8, 0.8], [0, -0.15, z]).rotation.y = Math.PI / 2;
-      add(g, GEO.box, '#ccc', [0.6, 0.04, 0.04], [0, 0.25, -0.35]);
+      add(g, GEO.rbox, '#ccc', [0.6, 0.04, 0.04], [0, 0.25, -0.35]);
       break;
     case 'tarjeta':
-      add(g, GEO.box, '#3fd0ff', [0.85, 0.55, 0.06], [0, 0, 0], { rough: 0.2, metal: 0.3, emissive: '#3fd0ff', emissiveIntensity: 0.3 });
-      add(g, GEO.box, '#ffd23f', [0.18, 0.14, 0.07], [-0.22, 0.05, 0], { metal: 0.9, rough: 0.2 });
-      add(g, GEO.box, '#ffffff', [0.5, 0.06, 0.07], [0.1, -0.15, 0]);
+      add(g, GEO.rbox, '#3fd0ff', [0.85, 0.55, 0.06], [0, 0, 0], { rough: 0.2, metal: 0.3, emissive: '#3fd0ff', emissiveIntensity: 0.3 });
+      add(g, GEO.rbox, '#ffd23f', [0.18, 0.14, 0.07], [-0.22, 0.05, 0], { metal: 0.9, rough: 0.2 });
+      add(g, GEO.rbox, '#ffffff', [0.5, 0.06, 0.07], [0.1, -0.15, 0]);
       break;
     case 'empanada': {
       const e = add(g, GEO.sphere, '#f2a33a', [0.55, 0.18, 0.35], [0, 0, 0], { rough: 0.7 });

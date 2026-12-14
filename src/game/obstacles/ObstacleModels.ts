@@ -6,7 +6,7 @@ import { buildBuseta, buildCar, buildMoto, buildRail } from './vehicles';
 /** Procedural, original models for every obstacle. All share cached geometry + materials. */
 
 function box(g: THREE.Group, color: string, sx: number, sy: number, sz: number, x: number, y: number, z: number, o: Parameters<typeof mat>[1] = {}) {
-  const m = new THREE.Mesh(GEO.box, mat(color, o));
+  const m = new THREE.Mesh(GEO.rbox, mat(color, o));
   m.scale.set(sx, sy, sz);
   m.position.set(x, y, z);
   m.castShadow = true;
@@ -136,7 +136,7 @@ export function buildObstacleModel(o: Obstacle): THREE.Group {
     case 'valla': {
       for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) box(g, '#4b5563', 0.12, o.top, 0.12, x, o.top / 2, 0);
       const tex = billboardTexture();
-      const board = new THREE.Mesh(GEO.box, tex ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }) : mat('#ff2e88'));
+      const board = new THREE.Mesh(GEO.rbox, tex ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }) : mat('#ff2e88'));
       board.scale.set(w, o.top - o.bottom, 0.12);
       board.position.set(0, (o.top + o.bottom) / 2, 0);
       board.castShadow = true;

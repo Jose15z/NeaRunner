@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GEO, mat } from '../world/assets';
+import { GEO, mat, roundPolygon, smoothNormals } from '../world/assets';
 
 /**
  * Street vehicles modelled on what actually drives through Medellín: small yellow
@@ -18,18 +18,18 @@ function profile(key: string, pts: [number, number][], width: number, bevel = 0.
   const k = key + width.toFixed(2);
   let g = geoCache.get(k);
   if (!g) {
-    const shape = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
+    const shape = new THREE.Shape(roundPolygon(pts, 2, 0.16).map(([z, y]) => new THREE.Vector2(z, y)));
     g = new THREE.ExtrudeGeometry(shape, {
       depth: width - bevel * 2,
       bevelEnabled: bevel > 0,
       bevelThickness: bevel,
       bevelSize: bevel,
-      bevelSegments: 2,
+      bevelSegments: 4,
       curveSegments: 6,
     });
     g.rotateY(-Math.PI / 2);
     g.translate((width - bevel * 2) / 2, 0, 0);
-    g.computeVertexNormals();
+    g = smoothNormals(g, 45);
     geoCache.set(k, g);
   }
   return g;
@@ -154,31 +154,31 @@ export function buildCar(w: number, d: number, color: string, taxi: boolean, var
   );
   add(g, glass, GLASS(), [0, 0, 0]);
   // roof panel and pillars in body colour
-  add(g, GEO.box, paint(color), [0, 1.445, z(0.22)], [w * 0.86, 0.06, L * 0.4]);
+  add(g, GEO.rbox, paint(color), [0, 1.445, z(0.22)], [w * 0.86, 0.06, L * 0.4]);
   for (const sx of [-1, 1]) {
-    add(g, GEO.box, paint(color), [sx * w * 0.44, 1.16, z(0.2)], [0.04, 0.5, 0.09]); // B pillar
-    add(g, GEO.box, paint(color), [sx * w * 0.44, 1.16, z(0.43)], [0.04, 0.48, 0.12], [-0.25, 0, 0]); // C pillar
+    add(g, GEO.rbox, paint(color), [sx * w * 0.44, 1.16, z(0.2)], [0.04, 0.5, 0.09]); // B pillar
+    add(g, GEO.rbox, paint(color), [sx * w * 0.44, 1.16, z(0.43)], [0.04, 0.48, 0.12], [-0.25, 0, 0]); // C pillar
     // side mirror
-    add(g, GEO.box, paint(color), [sx * (w / 2 + 0.07), 1.0, z(-0.12)], [0.14, 0.1, 0.16]);
+    add(g, GEO.rbox, paint(color), [sx * (w / 2 + 0.07), 1.0, z(-0.12)], [0.14, 0.1, 0.16]);
     // black wheel arches and side skirt
     for (const t of [-0.31, 0.31]) add(g, GEO.cyl, TRIM(), [sx * (w / 2 - 0.02), 0.36, z(t)], [0.4, 0.06, 0.4], [0, 0, Math.PI / 2]);
-    add(g, GEO.box, TRIM(), [sx * (w / 2 - 0.01), 0.32, 0], [0.04, 0.1, L * 0.38]);
+    add(g, GEO.rbox, TRIM(), [sx * (w / 2 - 0.01), 0.32, 0], [0.04, 0.1, L * 0.38]);
     // door handles + door seams
-    for (const t of [-0.05, 0.25]) add(g, GEO.box, CHROME(), [sx * (w / 2 + 0.005), 0.82, z(t)], [0.02, 0.04, 0.16]);
-    add(g, GEO.box, TRIM(), [sx * (w / 2 + 0.003), 0.62, z(0.05)], [0.01, 0.6, 0.015]);
+    for (const t of [-0.05, 0.25]) add(g, GEO.rbox, CHROME(), [sx * (w / 2 + 0.005), 0.82, z(t)], [0.02, 0.04, 0.16]);
+    add(g, GEO.rbox, TRIM(), [sx * (w / 2 + 0.003), 0.62, z(0.05)], [0.01, 0.6, 0.015]);
   }
   // bumpers, grille, lights
-  add(g, GEO.box, TRIM(), [0, 0.38, z(-0.5) - 0.03], [w * 0.98, 0.22, 0.12]);
-  add(g, GEO.box, TRIM(), [0, 0.4, z(0.5) + 0.03], [w * 0.98, 0.22, 0.12]);
-  add(g, GEO.box, mat('#0c0c0d', { rough: 0.4 }), [0, 0.6, z(-0.5) + 0.01], [w * 0.42, 0.14, 0.04]);
+  add(g, GEO.rbox, TRIM(), [0, 0.38, z(-0.5) - 0.03], [w * 0.98, 0.22, 0.12]);
+  add(g, GEO.rbox, TRIM(), [0, 0.4, z(0.5) + 0.03], [w * 0.98, 0.22, 0.12]);
+  add(g, GEO.rbox, mat('#0c0c0d', { rough: 0.4 }), [0, 0.6, z(-0.5) + 0.01], [w * 0.42, 0.14, 0.04]);
   for (const sx of [-1, 1]) {
-    add(g, GEO.box, HEAD(), [sx * w * 0.34, 0.7, z(-0.48)], [0.36, 0.13, 0.08], [0.4, 0, 0]);
-    add(g, GEO.box, TAIL(), [sx * w * 0.4, 0.9, z(0.495)], [0.18, 0.26, 0.05]);
+    add(g, GEO.rbox, HEAD(), [sx * w * 0.34, 0.7, z(-0.48)], [0.36, 0.13, 0.08], [0.4, 0, 0]);
+    add(g, GEO.rbox, TAIL(), [sx * w * 0.4, 0.9, z(0.495)], [0.18, 0.26, 0.05]);
   }
   // plates
   const plate = plateMat(taxi ? 'public' : 'private', variant);
-  add(g, GEO.box, plate, [0, 0.42, z(-0.5) - 0.1], [0.42, 0.14, 0.01]);
-  add(g, GEO.box, plate, [0, 0.6, z(0.5) + 0.02], [0.42, 0.14, 0.01], [0, Math.PI, 0]);
+  add(g, GEO.rbox, plate, [0, 0.42, z(-0.5) - 0.1], [0.42, 0.14, 0.01]);
+  add(g, GEO.rbox, plate, [0, 0.6, z(0.5) + 0.02], [0.42, 0.14, 0.01], [0, Math.PI, 0]);
   if (taxi) {
     // roof sign and the black/white checker strip along the doors
     const sign = canvasTexture('taxi-sign', 256, 64, (c) => {
@@ -189,7 +189,7 @@ export function buildCar(w: number, d: number, color: string, taxi: boolean, var
       c.textAlign = 'center';
       c.fillText('TAXI', 128, 50);
     });
-    add(g, GEO.box, texMat('taxi-sign', sign, '#ffffff', { emissive: true }), [0, 1.56, z(0.2)], [0.6, 0.18, 0.24]);
+    add(g, GEO.rbox, texMat('taxi-sign', sign, '#ffffff', { emissive: true }), [0, 1.56, z(0.2)], [0.6, 0.18, 0.24]);
     const checker = canvasTexture('taxi-checker', 256, 16, (c) => {
       for (let i = 0; i < 32; i++) {
         for (let j = 0; j < 2; j++) {
@@ -199,10 +199,10 @@ export function buildCar(w: number, d: number, color: string, taxi: boolean, var
       }
     });
     const cm = texMat('taxi-checker', checker, '#111', { rough: 0.4 });
-    for (const sx of [-1, 1]) add(g, GEO.box, cm, [sx * (w / 2 + 0.006), 0.7, z(0.05)], [0.01, 0.07, L * 0.62]);
+    for (const sx of [-1, 1]) add(g, GEO.rbox, cm, [sx * (w / 2 + 0.006), 0.7, z(0.05)], [0.01, 0.07, L * 0.62]);
     // company number on the door
-    add(g, GEO.box, mat('#111'), [w / 2 + 0.008, 0.55, z(-0.05)], [0.01, 0.1, 0.36]);
-    add(g, GEO.box, mat('#111'), [-w / 2 - 0.008, 0.55, z(-0.05)], [0.01, 0.1, 0.36]);
+    add(g, GEO.rbox, mat('#111'), [w / 2 + 0.008, 0.55, z(-0.05)], [0.01, 0.1, 0.36]);
+    add(g, GEO.rbox, mat('#111'), [-w / 2 - 0.008, 0.55, z(-0.05)], [0.01, 0.1, 0.36]);
   }
   for (const sx of [-1, 1]) for (const t of [-0.31, 0.31]) wheel(g, sx * (w / 2 - 0.1), 0.32, z(t), 0.32, 0.22);
   return g;
@@ -302,7 +302,7 @@ export function buildBuseta(w: number, d: number, top: number, v: number) {
   const g = new THREE.Group();
   const [base] = BUS_LIVERIES[v % BUS_LIVERIES.length];
   const bodyH = top - 0.45;
-  add(g, GEO.box, paint(base), [0, 0.45 + bodyH / 2, 0], [w, bodyH, d]);
+  add(g, GEO.rbox, paint(base), [0, 0.45 + bodyH / 2, 0], [w, bodyH, d]);
   // livery panels on both sides (front of the bus is the left of the canvas on the right side)
   const right = texMat(`bus-side-r-${v % 5}`, busSideTexture(v, true), base, { rough: 0.4 });
   const left = texMat(`bus-side-l-${v % 5}`, busSideTexture(v, false), base, { rough: 0.4 });
@@ -310,22 +310,22 @@ export function buildBuseta(w: number, d: number, top: number, v: number) {
   add(g, GEO.plane, right, [w / 2 + 0.01, 0.45 + sideH / 2, 0], [d * 0.99, sideH, 1], [0, Math.PI / 2, 0]).castShadow = false;
   add(g, GEO.plane, left, [-w / 2 - 0.01, 0.45 + sideH / 2, 0], [d * 0.99, sideH, 1], [0, -Math.PI / 2, 0]).castShadow = false;
   // windscreen, route board and front mask
-  add(g, GEO.box, GLASS(), [0, 0.45 + bodyH * 0.66, -d / 2 - 0.02], [w * 0.92, bodyH * 0.42, 0.05]);
-  add(g, GEO.box, texMat(`route-${v % ROUTES.length}`, routeBoardTexture(v), '#111', { emissive: true }), [0, 0.45 + bodyH * 0.93, -d / 2 - 0.03], [w * 0.86, 0.26, 0.04]);
-  add(g, GEO.box, TRIM(), [0, 0.42, -d / 2 - 0.08], [w, 0.34, 0.16]);
-  add(g, GEO.box, TRIM(), [0, 0.42, d / 2 + 0.08], [w, 0.34, 0.16]);
-  add(g, GEO.box, mat('#222', { rough: 0.5 }), [0, 0.85, -d / 2 - 0.02], [w * 0.5, 0.22, 0.04]);
+  add(g, GEO.rbox, GLASS(), [0, 0.45 + bodyH * 0.66, -d / 2 - 0.02], [w * 0.92, bodyH * 0.42, 0.05]);
+  add(g, GEO.rbox, texMat(`route-${v % ROUTES.length}`, routeBoardTexture(v), '#111', { emissive: true }), [0, 0.45 + bodyH * 0.93, -d / 2 - 0.03], [w * 0.86, 0.26, 0.04]);
+  add(g, GEO.rbox, TRIM(), [0, 0.42, -d / 2 - 0.08], [w, 0.34, 0.16]);
+  add(g, GEO.rbox, TRIM(), [0, 0.42, d / 2 + 0.08], [w, 0.34, 0.16]);
+  add(g, GEO.rbox, mat('#222', { rough: 0.5 }), [0, 0.85, -d / 2 - 0.02], [w * 0.5, 0.22, 0.04]);
   for (const sx of [-1, 1]) {
-    add(g, GEO.box, HEAD(), [sx * w * 0.36, 0.85, -d / 2 - 0.03], [0.32, 0.2, 0.05]);
-    add(g, GEO.box, TAIL(), [sx * w * 0.4, 1.1, d / 2 + 0.03], [0.2, 0.36, 0.05]);
+    add(g, GEO.rbox, HEAD(), [sx * w * 0.36, 0.85, -d / 2 - 0.03], [0.32, 0.2, 0.05]);
+    add(g, GEO.rbox, TAIL(), [sx * w * 0.4, 1.1, d / 2 + 0.03], [0.2, 0.36, 0.05]);
     // big mirrors on arms
-    add(g, GEO.box, TRIM(), [sx * (w / 2 + 0.25), 0.45 + bodyH * 0.7, -d / 2 + 0.2], [0.5, 0.04, 0.04]);
-    add(g, GEO.box, TRIM(), [sx * (w / 2 + 0.48), 0.45 + bodyH * 0.6, -d / 2 + 0.2], [0.06, 0.45, 0.22]);
+    add(g, GEO.rbox, TRIM(), [sx * (w / 2 + 0.25), 0.45 + bodyH * 0.7, -d / 2 + 0.2], [0.5, 0.04, 0.04]);
+    add(g, GEO.rbox, TRIM(), [sx * (w / 2 + 0.48), 0.45 + bodyH * 0.6, -d / 2 + 0.2], [0.06, 0.45, 0.22]);
   }
   // rear window, plate and the roof hatch / rack
-  add(g, GEO.box, GLASS(), [0, 0.45 + bodyH * 0.68, d / 2 + 0.02], [w * 0.8, bodyH * 0.34, 0.04]);
-  add(g, GEO.box, plateMat('public', v + 3), [0, 0.72, d / 2 + 0.17], [0.45, 0.15, 0.01], [0, Math.PI, 0]);
-  add(g, GEO.box, mat('#d1d5db', { rough: 0.4, metal: 0.5 }), [0, top + 0.03, d * 0.1], [w * 0.5, 0.06, 1.2]);
+  add(g, GEO.rbox, GLASS(), [0, 0.45 + bodyH * 0.68, d / 2 + 0.02], [w * 0.8, bodyH * 0.34, 0.04]);
+  add(g, GEO.rbox, plateMat('public', v + 3), [0, 0.72, d / 2 + 0.17], [0.45, 0.15, 0.01], [0, Math.PI, 0]);
+  add(g, GEO.rbox, mat('#d1d5db', { rough: 0.4, metal: 0.5 }), [0, top + 0.03, d * 0.1], [w * 0.5, 0.06, 1.2]);
   for (const sx of [-1, 1]) for (const t of [-0.32, 0.3]) wheel(g, sx * (w / 2 - 0.15), 0.48, d * t, 0.48, 0.3, '#9ca3af');
   return g;
 }
@@ -397,27 +397,27 @@ export function buildRail(w: number, d: number, top: number, tram: boolean) {
   const side = texMat(`rail-side-${tram}`, railSideTexture(tram), bodyCol, { rough: tram ? 0.35 : 0.25, metal: tram ? 0.1 : 0.6 });
   for (let c = 0; c < cars; c++) {
     const z = -d / 2 + noseLen + carLen / 2 + c * (carLen + gap);
-    add(g, GEO.box, paint(bodyCol), [0, floor + bodyH / 2, z], [w, bodyH, carLen]);
+    add(g, GEO.rbox, paint(bodyCol), [0, floor + bodyH / 2, z], [w, bodyH, carLen]);
     for (const sx of [-1, 1]) {
       const p = add(g, GEO.plane, side, [sx * (w / 2 + 0.01), floor + bodyH / 2, z], [carLen * 0.99, bodyH * 0.98, 1], [0, (sx * Math.PI) / 2, 0]);
       p.castShadow = false;
     }
     // curved roof edge + roof equipment boxes
-    add(g, GEO.box, paint(bodyCol), [0, top - 0.06, z], [w * 0.9, 0.12, carLen * 0.98]);
-    add(g, GEO.box, mat('#8d949b', { rough: 0.5, metal: 0.5 }), [0, top + 0.12, z], [w * 0.45, 0.24, carLen * 0.25]);
+    add(g, GEO.rbox, paint(bodyCol), [0, top - 0.06, z], [w * 0.9, 0.12, carLen * 0.98]);
+    add(g, GEO.rbox, mat('#8d949b', { rough: 0.5, metal: 0.5 }), [0, top + 0.12, z], [w * 0.45, 0.24, carLen * 0.25]);
     // underframe and bogies
-    add(g, GEO.box, mat('#2b2f33', { rough: 0.8 }), [0, floor - 0.2, z], [w * 0.85, 0.4, carLen * 0.9]);
+    add(g, GEO.rbox, mat('#2b2f33', { rough: 0.8 }), [0, floor - 0.2, z], [w * 0.85, 0.4, carLen * 0.9]);
     if (!tram) {
       for (const t of [-0.35, 0.35]) {
-        add(g, GEO.box, mat('#1f2326', { rough: 0.8 }), [0, 0.42, z + carLen * t], [w * 0.8, 0.45, 2.2]);
+        add(g, GEO.rbox, mat('#1f2326', { rough: 0.8 }), [0, 0.42, z + carLen * t], [w * 0.8, 0.45, 2.2]);
         for (const sx of [-1, 1]) for (const dz of [-0.7, 0.7]) wheel(g, sx * w * 0.38, 0.42, z + carLen * t + dz, 0.4, 0.12, '#555');
       }
     } else {
       // low-floor tram: skirts hide the wheels
-      add(g, GEO.box, mat('#3a3f44', { rough: 0.6 }), [0, 0.22, z], [w * 0.98, 0.3, carLen * 0.95]);
+      add(g, GEO.rbox, mat('#3a3f44', { rough: 0.6 }), [0, 0.22, z], [w * 0.98, 0.3, carLen * 0.95]);
     }
     // gangway bellows between cars
-    if (c < cars - 1) add(g, GEO.box, mat('#1c1c1c', { rough: 0.9 }), [0, floor + bodyH / 2, z + carLen / 2 + gap / 2], [w * 0.8, bodyH * 0.85, gap + 0.05]);
+    if (c < cars - 1) add(g, GEO.rbox, mat('#1c1c1c', { rough: 0.9 }), [0, floor + bodyH / 2, z + carLen / 2 + gap / 2], [w * 0.8, bodyH * 0.85, gap + 0.05]);
   }
   // cab: sloped nose with a big windscreen and headlights
   const zf = -d / 2 + noseLen;
@@ -444,8 +444,8 @@ export function buildRail(w: number, d: number, top: number, tram: boolean) {
   const lerp = (t: number, o: number): [number, number] => [A[0] + dz * t + n[0] * o, A[1] + dy * t + n[1] * o];
   const wind = profile(`rail-wind-${tram}`, [lerp(0.1, 0.025), lerp(0.85, 0.025), lerp(0.85, 0.06), lerp(0.1, 0.06)], w * 0.84, 0.01);
   add(g, wind, GLASS(), [0, 0, zf]);
-  add(g, GEO.box, mat(tram ? '#0f8a3c' : '#159447'), [0, floor + bodyH * 0.38, zf - 0.97], [w * 0.95, 0.18, 0.04], [-0.08, 0, 0]);
-  for (const sx of [-1, 1]) add(g, GEO.box, HEAD(), [sx * w * 0.34, floor + bodyH * 0.2, zf - 0.99], [0.32, 0.14, 0.04]);
+  add(g, GEO.rbox, mat(tram ? '#0f8a3c' : '#159447'), [0, floor + bodyH * 0.38, zf - 0.97], [w * 0.95, 0.18, 0.04], [-0.08, 0, 0]);
+  for (const sx of [-1, 1]) add(g, GEO.rbox, HEAD(), [sx * w * 0.34, floor + bodyH * 0.2, zf - 0.99], [0.32, 0.14, 0.04]);
   // destination display
   const dest = canvasTexture(`dest-${tram}`, 256, 48, (c) => {
     c.fillStyle = '#050505';
@@ -455,12 +455,12 @@ export function buildRail(w: number, d: number, top: number, tram: boolean) {
     c.textAlign = 'center';
     c.fillText(tram ? 'ORIENTE' : 'NIQUÍA', 128, 36);
   });
-  add(g, GEO.box, texMat(`dest-${tram}`, dest, '#111', { emissive: true }), [0, top - 0.2, zf - 0.12], [w * 0.5, 0.2, 0.04]);
+  add(g, GEO.rbox, texMat(`dest-${tram}`, dest, '#111', { emissive: true }), [0, top - 0.2, zf - 0.12], [w * 0.5, 0.2, 0.04]);
   // pantograph
   const pz = tram ? -d * 0.15 : zf + carLen * 0.5;
-  add(g, GEO.box, mat('#3b3f44', { metal: 0.6, rough: 0.4 }), [0, top + 0.3, pz], [0.05, 0.05, 1.2], [0.5, 0, 0]);
-  add(g, GEO.box, mat('#3b3f44', { metal: 0.6, rough: 0.4 }), [0, top + 0.6, pz + 0.1], [0.05, 0.05, 1.0], [-0.6, 0, 0]);
-  add(g, GEO.box, mat('#2b2f33', { metal: 0.6, rough: 0.4 }), [0, top + 0.85, pz - 0.05], [1.3, 0.05, 0.1]);
+  add(g, GEO.rbox, mat('#3b3f44', { metal: 0.6, rough: 0.4 }), [0, top + 0.3, pz], [0.05, 0.05, 1.2], [0.5, 0, 0]);
+  add(g, GEO.rbox, mat('#3b3f44', { metal: 0.6, rough: 0.4 }), [0, top + 0.6, pz + 0.1], [0.05, 0.05, 1.0], [-0.6, 0, 0]);
+  add(g, GEO.rbox, mat('#2b2f33', { metal: 0.6, rough: 0.4 }), [0, top + 0.85, pz - 0.05], [1.3, 0.05, 0.1]);
   return g;
 }
 
@@ -491,28 +491,28 @@ export function buildMoto(v: number) {
     add(g, GEO.cylLow, TRIM(), [0, 0.34, z], [0.06, 0.16, 0.06], [0, 0, Math.PI / 2]);
   }
   // frame, engine, tank, seat, fenders
-  add(g, GEO.box, mat('#2a2a2a', { rough: 0.5, metal: 0.4 }), [0, 0.5, 0.05], [0.26, 0.32, 0.5]); // engine
+  add(g, GEO.rbox, mat('#2a2a2a', { rough: 0.5, metal: 0.4 }), [0, 0.5, 0.05], [0.26, 0.32, 0.5]); // engine
   add(g, GEO.cylLow, CHROME(), [0.14, 0.38, 0.35], [0.05, 0.75, 0.05], [Math.PI / 2 - 0.15, 0, 0]); // exhaust
-  add(g, GEO.box, paint(col), [0, 0.88, -0.12], [0.3, 0.22, 0.5], [0.12, 0, 0]); // tank
-  add(g, GEO.box, mat('#111', { rough: 0.8 }), [0, 0.9, 0.35], [0.26, 0.1, 0.6]); // seat
-  add(g, GEO.box, paint(col), [0, 0.78, 0.6], [0.24, 0.12, 0.45]); // tail
-  add(g, GEO.box, paint(col), [0, 0.66, -0.66], [0.16, 0.05, 0.4]); // front fender
+  add(g, GEO.rbox, paint(col), [0, 0.88, -0.12], [0.3, 0.22, 0.5], [0.12, 0, 0]); // tank
+  add(g, GEO.rbox, mat('#111', { rough: 0.8 }), [0, 0.9, 0.35], [0.26, 0.1, 0.6]); // seat
+  add(g, GEO.rbox, paint(col), [0, 0.78, 0.6], [0.24, 0.12, 0.45]); // tail
+  add(g, GEO.rbox, paint(col), [0, 0.66, -0.66], [0.16, 0.05, 0.4]); // front fender
   add(g, GEO.cylLow, CHROME(), [0, 0.7, -0.52], [0.04, 0.8, 0.04], [0.35, 0, 0]); // fork
-  add(g, GEO.box, TRIM(), [0, 1.08, -0.4], [0.7, 0.04, 0.04]); // handlebar
+  add(g, GEO.rbox, TRIM(), [0, 1.08, -0.4], [0.7, 0.04, 0.04]); // handlebar
   add(g, GEO.cyl, HEAD(), [0, 0.98, -0.52], [0.09, 0.08, 0.09], [Math.PI / 2, 0, 0]);
-  add(g, GEO.box, TAIL(), [0, 0.86, 0.86], [0.12, 0.06, 0.03]);
-  add(g, GEO.box, plateMat('private', v + 5), [0, 0.72, 0.88], [0.22, 0.12, 0.01], [0, Math.PI, 0]);
+  add(g, GEO.rbox, TAIL(), [0, 0.86, 0.86], [0.12, 0.06, 0.03]);
+  add(g, GEO.rbox, plateMat('private', v + 5), [0, 0.72, 0.88], [0.22, 0.12, 0.01], [0, Math.PI, 0]);
   // rider
   const jeans = mat('#2c4a73', { rough: 0.9 });
   for (const sx of [-1, 1]) {
     add(g, GEO.capsule, jeans, [sx * 0.15, 0.95, 0.12], [0.08, 0.22, 0.08], [Math.PI / 2 - 0.2, 0, 0]);
     add(g, GEO.capsule, jeans, [sx * 0.18, 0.62, -0.08], [0.07, 0.2, 0.07], [0.25, 0, 0]);
-    add(g, GEO.box, mat('#f2f2f2', { rough: 0.7 }), [sx * 0.18, 0.4, -0.15], [0.1, 0.08, 0.22]);
+    add(g, GEO.rbox, mat('#f2f2f2', { rough: 0.7 }), [sx * 0.18, 0.4, -0.15], [0.1, 0.08, 0.22]);
   }
   const vest = texMat(`vest-${v % 4}`, vestTexture(v), '#d7f20f', { rough: 0.7 });
   add(g, GEO.capsule, mat('#334155', { rough: 0.9 }), [0, 1.3, 0.12], [0.2, 0.26, 0.15], [-0.25, 0, 0]);
-  add(g, GEO.box, vest, [0, 1.32, 0.27], [0.36, 0.42, 0.02], [-0.25, 0, 0]); // vest back with the plate number
-  add(g, GEO.box, vest, [0, 1.32, -0.02], [0.36, 0.42, 0.02], [-0.25, Math.PI, 0]);
+  add(g, GEO.rbox, vest, [0, 1.32, 0.27], [0.36, 0.42, 0.02], [-0.25, 0, 0]); // vest back with the plate number
+  add(g, GEO.rbox, vest, [0, 1.32, -0.02], [0.36, 0.42, 0.02], [-0.25, Math.PI, 0]);
   for (const sx of [-1, 1]) add(g, GEO.capsule, mat('#334155', { rough: 0.9 }), [sx * 0.24, 1.25, -0.15], [0.06, 0.22, 0.06], [1.1, 0, 0]);
   // helmet with visor
   const helmet = ['#facc15', '#f8fafc', '#ef4444', '#111827'][v % 4];
