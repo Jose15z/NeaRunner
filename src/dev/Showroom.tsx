@@ -46,7 +46,7 @@ function Lineup({ only }: { only: string | null }) {
       // one moto (?pick=<skin id>) or all of them side by side, facing -Z
       const pick = new URLSearchParams(location.search).get('pick');
       MOTO_SKINS.filter((m) => !pick || m.id === pick).forEach((m, i) => {
-        const moto = buildPlayerMoto(m.color, m.accent, m.decal, m.decalColor).group;
+        const moto = buildPlayerMoto(m.color, m.accent, m.decal, m.decalColor, m.extras, m.rims).group;
         moto.position.set(i * 1.2, 0, 0);
         g.add(moto);
       });
@@ -80,15 +80,16 @@ export function Showroom() {
   const only = q.get('showroom') || null;
   const yaw = Number(q.get('yaw') ?? 0.6);
   const dist = Number(q.get('dist') ?? 9);
-  const tx = only === 'chars' ? 7 : only === 'outfits' ? 2.1 : only === 'motos' ? (q.get('pick') ? 0 : 5) : 0;
+  const tx = q.get('tx') ? Number(q.get('tx')) : only === 'chars' ? 7 : only === 'outfits' ? 2.1 : only === 'motos' ? (q.get('pick') ? 0 : 5) : 0;
   const tz = only === 'chars' ? 14 : 0;
-  const cam: [number, number, number] = [tx + Math.sin(yaw) * dist, dist * 0.35, tz - Math.cos(yaw) * dist];
+  const ty = Number(q.get('ty') ?? 1);
+  const cam: [number, number, number] = [tx + Math.sin(yaw) * dist, ty + dist * 0.2, tz - Math.cos(yaw) * dist];
   return (
     <Canvas shadows camera={{ position: cam, fov: 45 }} style={{ position: 'fixed', inset: 0, background: '#9ec5e8' }}>
       <hemisphereLight args={['#dfefff', '#6b5a45', 1.1]} />
       <directionalLight position={[20, 30, -15]} intensity={2.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-80} shadow-camera-right={80} shadow-camera-top={40} shadow-camera-bottom={-40} />
       <Lineup only={only} />
-      <OrbitControls target={[tx, only === 'motos' ? 0.7 : 1, tz]} makeDefault />
+      <OrbitControls target={[tx, Number(q.get('ty') ?? (only === 'motos' ? 0.7 : 1)), tz]} makeDefault />
     </Canvas>
   );
 }
