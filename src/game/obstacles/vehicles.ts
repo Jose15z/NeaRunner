@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GEO, mat, roundPolygon, smoothNormals } from '../world/assets';
+import { loftProfile, type LoftOpts } from '../world/loft';
 import { brushedMetal, carPaint, chrome, glass, plastic, rubber } from '../world/vehicleMaterials';
 
 /**
@@ -14,10 +15,18 @@ const geoCache = new Map<string, THREE.BufferGeometry>();
 const texCache = new Map<string, THREE.Texture | null>();
 const matCache = new Map<string, THREE.Material>();
 
-/** Side-profile polygon (z along the length, y up) extruded across the width (x). */
-function profile(key: string, pts: [number, number][], width: number, bevel = 0.04) {
+/**
+ * Side-profile polygon (z along the length, y up) turned into a body across the width (x):
+ * a smooth loft with curved sides by default, or a bevelled extrusion when `loft` is false
+ * (thin flat parts such as a windscreen pane).
+ */
+function profile(key: string, pts: [number, number][], width: number, bevel = 0.04, loft: LoftOpts | false = {}) {
   const k = key + width.toFixed(2);
   let g = geoCache.get(k);
+  if (!g && loft) {
+    g = loftProfile(pts, width, loft);
+    geoCache.set(k, g);
+  }
   if (!g) {
     const shape = new THREE.Shape(roundPolygon(pts, 2, 0.16).map(([z, y]) => new THREE.Vector2(z, y)));
     g = new THREE.ExtrudeGeometry(shape, {
@@ -139,6 +148,7 @@ export function buildCar(w: number, d: number, color: string, taxi: boolean, var
     ],
     w,
     0.06,
+    { squircle: 5, tumble: 0.1, tuck: 0.04, planTaper: 0.14, endRound: 0.12 },
   );
   add(g, body, paint(color), [0, 0, 0]);
   // greenhouse: windscreen, side glass, steep hatch
@@ -152,13 +162,24 @@ export function buildCar(w: number, d: number, color: string, taxi: boolean, var
     ],
     w * 0.88,
     0.03,
+    { squircle: 4, tumble: 0.3, tuck: 0, planTaper: 0.1, endRound: 0.15 },
   );
   add(g, glass, GLASS(), [0, 0, 0]);
-  // roof panel and pillars in body colour
-  add(g, GEO.rbox, paint(color), [0, 1.445, z(0.22)], [w * 0.86, 0.06, L * 0.4]);
+  // painted roof skin sitting on the glasshouse (the pillars are blacked out, as on modern cars)
+  const roof = profile(
+    'car-roof',
+    [
+      [z(0.0), 1.3],
+      [z(0.37), 1.31],
+      [z(0.33), 1.41],
+      [z(0.04), 1.42],
+    ],
+    w * 0.7,
+    0.02,
+    { squircle: 4, tumble: 0.15, tuck: 0, planTaper: 0.12, endRound: 0.2 },
+  );
+  add(g, roof, paint(color), [0, 0.012, 0]);
   for (const sx of [-1, 1]) {
-    add(g, GEO.rbox, paint(color), [sx * w * 0.44, 1.16, z(0.2)], [0.04, 0.5, 0.09]); // B pillar
-    add(g, GEO.rbox, paint(color), [sx * w * 0.44, 1.16, z(0.43)], [0.04, 0.48, 0.12], [-0.25, 0, 0]); // C pillar
     // side mirror
     add(g, GEO.rbox, paint(color), [sx * (w / 2 + 0.07), 1.0, z(-0.12)], [0.14, 0.1, 0.16]);
     // black wheel arches and side skirt
@@ -169,8 +190,8 @@ export function buildCar(w: number, d: number, color: string, taxi: boolean, var
     add(g, GEO.rbox, TRIM(), [sx * (w / 2 + 0.003), 0.62, z(0.05)], [0.01, 0.6, 0.015]);
   }
   // bumpers, grille, lights
-  add(g, GEO.rbox, TRIM(), [0, 0.38, z(-0.5) - 0.03], [w * 0.98, 0.22, 0.12]);
-  add(g, GEO.rbox, TRIM(), [0, 0.4, z(0.5) + 0.03], [w * 0.98, 0.22, 0.12]);
+  add(g, GEO.rbox, TRIM(), [0, 0.4, z(-0.5) + 0.07], [w * 0.88, 0.2, 0.16]);
+  add(g, GEO.rbox, TRIM(), [0, 0.42, z(0.5) - 0.07], [w * 0.88, 0.2, 0.16]);
   add(g, GEO.rbox, mat('#0c0c0d', { rough: 0.4 }), [0, 0.6, z(-0.5) + 0.01], [w * 0.42, 0.14, 0.04]);
   for (const sx of [-1, 1]) {
     add(g, GEO.rbox, HEAD(), [sx * w * 0.34, 0.7, z(-0.48)], [0.36, 0.13, 0.08], [0.4, 0, 0]);
@@ -178,8 +199,8 @@ export function buildCar(w: number, d: number, color: string, taxi: boolean, var
   }
   // plates
   const plate = plateMat(taxi ? 'public' : 'private', variant);
-  add(g, GEO.rbox, plate, [0, 0.42, z(-0.5) - 0.1], [0.42, 0.14, 0.01]);
-  add(g, GEO.rbox, plate, [0, 0.6, z(0.5) + 0.02], [0.42, 0.14, 0.01], [0, Math.PI, 0]);
+  add(g, GEO.rbox, plate, [0, 0.42, z(-0.5) - 0.015], [0.42, 0.14, 0.01]);
+  add(g, GEO.rbox, plate, [0, 0.6, z(0.5) - 0.035], [0.42, 0.14, 0.01], [0, Math.PI, 0]);
   if (taxi) {
     // roof sign and the black/white checker strip along the doors
     const sign = canvasTexture('taxi-sign', 256, 64, (c) => {
@@ -433,6 +454,7 @@ export function buildRail(w: number, d: number, top: number, tram: boolean) {
     ],
     w,
     0.02,
+    { squircle: 6, tumble: 0.12, tuck: 0.02, planTaper: 0.18, endRound: 0.06 },
   );
   add(g, nose, paint(tram ? '#f7f8f9' : '#d8dcdf'), [0, 0, zf]);
   // windscreen lying on the sloped nose
@@ -443,7 +465,7 @@ export function buildRail(w: number, d: number, top: number, tram: boolean) {
   const len = Math.hypot(dz, dy);
   const n: [number, number] = [dy / len, -dz / len]; // outward (forward and up)
   const lerp = (t: number, o: number): [number, number] => [A[0] + dz * t + n[0] * o, A[1] + dy * t + n[1] * o];
-  const wind = profile(`rail-wind-${tram}`, [lerp(0.1, 0.025), lerp(0.85, 0.025), lerp(0.85, 0.06), lerp(0.1, 0.06)], w * 0.84, 0.01);
+  const wind = profile(`rail-wind-${tram}`, [lerp(0.1, 0.025), lerp(0.85, 0.025), lerp(0.85, 0.06), lerp(0.1, 0.06)], w * 0.84, 0.01, false);
   add(g, wind, GLASS(), [0, 0, zf]);
   add(g, GEO.rbox, mat(tram ? '#0f8a3c' : '#159447'), [0, floor + bodyH * 0.38, zf - 0.97], [w * 0.95, 0.18, 0.04], [-0.08, 0, 0]);
   for (const sx of [-1, 1]) add(g, GEO.rbox, HEAD(), [sx * w * 0.34, floor + bodyH * 0.2, zf - 0.99], [0.32, 0.14, 0.04]);
