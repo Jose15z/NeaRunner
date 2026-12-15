@@ -1,24 +1,36 @@
 import * as THREE from 'three';
 import { GEO, mat, roundPolygon, smoothNormals } from '../world/assets';
 import { patternTexture } from '../world/textures';
+import { brushedMetal, carPaint, chrome, plastic as plasticM, rubber as rubberM } from '../world/vehicleMaterials';
 import type { MotoDecal, MotoExtra } from '../data/characters';
 
-const decalMats = new Map<string, THREE.MeshStandardMaterial>();
+const decalMats = new Map<string, THREE.Material>();
 /** Paint with the skin's decal printed on it (tank, side panels, tail). */
 function decalMat(color: string, decal: MotoDecal | undefined, decalColor: string | undefined) {
-  if (!decal || decal === 'none') return mat(color, { rough: 0.25, metal: 0.3 });
+  if (!decal || decal === 'none') return carPaint(color, null, 0.35);
   const key = `${color}|${decal}|${decalColor}`;
   let m = decalMats.get(key);
   if (!m) {
     const tex = patternTexture(decal, color, decalColor ?? '#ffffff');
-    m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.25, metalness: 0.3 });
+    m = carPaint('#ffffff', tex, 0.3);
     decalMats.set(key, m);
   }
   return m;
 }
 
+/** Pick a textured physical surface from the simple rough/metal hints of each part. */
+function surface(color: string, o: Parameters<typeof mat>[1] = {}): THREE.Material {
+  if (o.emissive || o.transparent || o.map || o.side !== undefined) return mat(color, o);
+  const metal = o.metal ?? 0;
+  const rough = o.rough ?? 0.75;
+  if (metal >= 0.9 && rough <= 0.2) return chrome(color, rough * 0.5);
+  if (metal >= 0.5) return brushedMetal(color, Math.min(1, rough * 1.6));
+  if (rough >= 0.5) return plasticM(color, rough);
+  return mat(color, o);
+}
+
 function m(g: THREE.Object3D, geo: THREE.BufferGeometry, color: string, s: [number, number, number], p: [number, number, number], o: Parameters<typeof mat>[1] = {}) {
-  const mesh = new THREE.Mesh(geo, mat(color, o));
+  const mesh = new THREE.Mesh(geo, surface(color, o));
   mesh.scale.set(...s);
   mesh.position.set(...p);
   mesh.castShadow = true;
@@ -85,7 +97,7 @@ const KNOB = new THREE.BoxGeometry(1, 1, 1);
 /** Knobby trail wheel: tyre, knobs, aluminium rim, spokes, hub and (front) brake disc. */
 function wheel(front: boolean, rimColor = '#c9ccd1') {
   const w = new THREE.Group();
-  const rubber = mat('#161616', { rough: 0.95 });
+  const rubber = rubberM();
   const tire = new THREE.Mesh(GEO.wheel, rubber);
   tire.rotation.y = Math.PI / 2;
   tire.castShadow = true;
@@ -102,12 +114,12 @@ function wheel(front: boolean, rimColor = '#c9ccd1') {
       w.add(k);
     }
   }
-  const alu = mat(rimColor, { metal: 0.85, rough: 0.25 });
+  const alu = brushedMetal(rimColor, 0.45);
   const rim = new THREE.Mesh(GEO.torus, alu);
   rim.scale.set(0.27, 0.27, 0.12);
   rim.rotation.y = Math.PI / 2;
   w.add(rim);
-  const spokeM = mat('#d4d4d8', { metal: 0.9, rough: 0.3 });
+  const spokeM = chrome('#d4d4d8', 0.12);
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
     const sx = i % 2 ? 0.035 : -0.035;
@@ -133,11 +145,11 @@ function wheel(front: boolean, rimColor = '#c9ccd1') {
 export function buildMoto(color: string, accent: string, decal?: MotoDecal, decalColor?: string, extras: MotoExtra[] = [], rims?: string) {
   const has = (e: MotoExtra) => extras.includes(e);
   const paint = decalMat(color, decal, decalColor);
-  const accentM = mat(accent, { rough: 0.35, metal: 0.1 });
-  const plastic = mat('#f4f4f5', { rough: 0.45 });
-  const black = mat('#18181b', { rough: 0.6, metal: 0.2 });
-  const chromeM = has('gold') ? mat('#f2c94c', { metal: 1, rough: 0.18 }) : mat('#e5e7eb', { metal: 0.95, rough: 0.15 });
-  const alloy = mat('#a1a1aa', { metal: 0.8, rough: 0.35 });
+  const accentM = carPaint(accent, null, 0.2);
+  const plastic = plasticM('#f4f4f5', 0.55);
+  const black = plasticM('#18181b', 0.8);
+  const chromeM = has('gold') ? chrome('#f2c94c', 0.1) : chrome('#e5e7eb', 0.06);
+  const alloy = brushedMetal('#a1a1aa', 0.55);
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const g = new THREE.Group();
 
@@ -186,7 +198,7 @@ export function buildMoto(color: string, accent: string, decal?: MotoDecal, deca
   g.add(fender);
 
   // ── frame: steel cradle in black
-  const frameM = mat('#1c1c1f', { metal: 0.6, rough: 0.35 });
+  const frameM = carPaint('#1c1c1f', null, 0.3);
   tube(g, frameM, 0.028, head, V(0, 0.92, 0.18));
   tube(g, frameM, 0.03, head.clone().add(V(0, -0.08, 0.02)), V(0, 0.3, -0.14));
   tube(g, frameM, 0.026, V(0, 0.3, -0.14), V(0, 0.28, 0.18));
@@ -213,7 +225,7 @@ export function buildMoto(color: string, accent: string, decal?: MotoDecal, deca
 
   // ── expansion chamber: header → fat belly → cone → silencer, on the right
   const pipe = new THREE.CatmullRomCurve3([V(0, 0.68, -0.18), V(0.04, 0.62, -0.32), V(0.12, 0.42, -0.3), V(0.17, 0.36, -0.08), V(0.19, 0.4, 0.14), V(0.2, 0.6, 0.38), V(0.2, 0.76, 0.52)]);
-  const pipeM = mat('#3f3f46', { metal: 0.85, rough: 0.35 });
+  const pipeM = brushedMetal('#4a4a52', 0.6);
   const header = new THREE.Mesh(new THREE.TubeGeometry(pipe, 64, 0.045, 16), pipeM);
   header.castShadow = true;
   g.add(header);
@@ -254,7 +266,7 @@ export function buildMoto(color: string, accent: string, decal?: MotoDecal, deca
     g.add(side);
     m(g, GEO.sphereLow, '#fafafa', [0.006, 0.075, 0.1], [sx * 0.175, 0.81, 0.45], { rough: 0.4 });
   }
-  const seat = new THREE.Mesh(profile([[0.94, 0.0], [1.02, 0.08], [1.0, 0.82], [0.95, 0.88], [0.92, 0.7]], 0.3, 0.05), mat('#1a1a1a', { rough: 0.85 }));
+  const seat = new THREE.Mesh(profile([[0.94, 0.0], [1.02, 0.08], [1.0, 0.82], [0.95, 0.88], [0.92, 0.7]], 0.3, 0.05), plasticM('#1a1a1a', 0.85));
   seat.castShadow = true;
   g.add(seat);
   m(g, GEO.rbox, accent, [0.31, 0.012, 0.6], [0, 0.95, 0.42], { rough: 0.7 });

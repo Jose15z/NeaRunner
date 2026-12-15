@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GEO, mat, roundPolygon, smoothNormals } from '../world/assets';
+import { brushedMetal, carPaint, chrome, glass, plastic, rubber } from '../world/vehicleMaterials';
 
 /**
  * Street vehicles modelled on what actually drives through Medellín: small yellow
@@ -80,11 +81,11 @@ function add(g: THREE.Object3D, geo: THREE.BufferGeometry, material: THREE.Mater
   return m;
 }
 
-const paint = (c: string) => mat(c, { rough: 0.28, metal: 0.45 });
-const GLASS = () => mat('#2b3d50', { rough: 0.08, metal: 0.55 });
-const TRIM = () => mat('#18191b', { rough: 0.6 });
-const CHROME = () => mat('#cfd4d9', { rough: 0.2, metal: 0.9 });
-const RUBBER = () => mat('#141414', { rough: 0.95 });
+const paint = (c: string) => carPaint(c);
+const GLASS = () => glass('#1f2d3a');
+const TRIM = () => plastic('#18191b', 0.95);
+const CHROME = () => chrome('#d6dade', 0.08);
+const RUBBER = () => rubber();
 const HEAD = () => mat('#fffbe8', { emissive: '#fff3c4', emissiveIntensity: 1.8, rough: 0.1 });
 const TAIL = () => mat('#b91c1c', { emissive: '#ff2a2a', emissiveIntensity: 1.2, rough: 0.2 });
 
@@ -111,9 +112,9 @@ function plateMat(kind: 'private' | 'public', n: number) {
 }
 
 function wheel(g: THREE.Object3D, x: number, y: number, z: number, r: number, width: number, hubColor = '#b9bec4') {
-  const tire = add(g, GEO.cyl, RUBBER(), [x, y, z], [r, width, r], [0, 0, Math.PI / 2]);
+  const tire = add(g, GEO.cyl, rubber(true), [x, y, z], [r, width, r], [0, 0, Math.PI / 2]);
   tire.castShadow = true;
-  add(g, GEO.cyl, mat(hubColor, { rough: 0.3, metal: 0.8 }), [x + Math.sign(x) * (width / 2 + 0.005), y, z], [r * 0.6, 0.02, r * 0.6], [0, 0, Math.PI / 2]);
+  add(g, GEO.cyl, brushedMetal(hubColor, 0.8), [x + Math.sign(x) * (width / 2 + 0.005), y, z], [r * 0.6, 0.02, r * 0.6], [0, 0, Math.PI / 2]);
   add(g, GEO.cylLow, TRIM(), [x + Math.sign(x) * (width / 2 + 0.012), y, z], [r * 0.18, 0.02, r * 0.18], [0, 0, Math.PI / 2]);
 }
 

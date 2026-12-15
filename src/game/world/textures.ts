@@ -1032,6 +1032,73 @@ export function fabricSet(kind: FabricKind) {
   );
 }
 
+// ── vehicle surfaces ───────────────────────────────────────────────────────────
+
+export type VehicleSurface = 'flakes' | 'rubber' | 'tread' | 'brushed' | 'plastic';
+
+/**
+ * Detail maps for cars and motos. Albedo stays near white so the part colour tints it.
+ *  - flakes: metallic paint base (tiny sparkling flakes under the clear coat)
+ *  - rubber: fine moulded grain; tread: rubber + grooves along a car tyre's side UVs
+ *  - brushed: aluminium/steel with machining streaks along u
+ *  - plastic: stippled black trim, bumpers and fairings
+ */
+export function vehicleSet(kind: VehicleSurface) {
+  return cached(`vehicle-${kind}`, () =>
+    makeSet(kind === 'tread' ? 512 : 256, kind === 'tread' ? 128 : 256, 131 + kind.length * 7, kind === 'flakes' ? 0.8 : kind === 'brushed' ? 1.2 : 2.4, (L) => {
+      const { w, h } = L;
+      if (kind === 'flakes') {
+        rectAll(L, 0, 0, w, h, '#ffffff', 0.5, [0.42, 1]);
+        grain(L, { cells: 6, oct: 3, seed: 3, albedo: 0.05, height: 0.02, rough: 0.08, speckle: 0.5 });
+      } else if (kind === 'rubber' || kind === 'tread') {
+        rectAll(L, 0, 0, w, h, '#ffffff', 0.55, [0.92, 1]);
+        if (kind === 'tread') {
+          // block tread: a centre groove, a lateral groove pair every block, sipes in between
+          rectAll(L, 0, h * 0.47, w, h * 0.06, '#9a9a9a', 0.15, [0.98, 1]);
+          for (let x = 0; x < w; x += 16) {
+            for (const [y0, y1, dx] of [[0, h * 0.47, 5], [h * 0.53, h, -5]] as const) {
+              for (const [g, style, lw] of [[L.albedo, '#9a9a9a', 3], [L.height, grey(0.15), 3]] as const) {
+                g.strokeStyle = style;
+                g.lineWidth = lw;
+                g.beginPath();
+                g.moveTo(x, y0);
+                g.lineTo(x + dx, y1);
+                g.stroke();
+              }
+            }
+            L.height.strokeStyle = grey(0.4);
+            L.height.lineWidth = 1;
+            L.height.beginPath();
+            L.height.moveTo(x + 8, h * 0.12);
+            L.height.lineTo(x + 9, h * 0.38);
+            L.height.moveTo(x + 8, h * 0.62);
+            L.height.lineTo(x + 7, h * 0.88);
+            L.height.stroke();
+          }
+        }
+        grain(L, { cells: 12, oct: 3, seed: 5, albedo: 0.18, height: 0.05, rough: 0.06, speckle: 0.12 });
+      } else if (kind === 'brushed') {
+        rectAll(L, 0, 0, w, h, '#ffffff', 0.5, [0.32, 1]);
+        for (let k = 0; k < 900; k++) {
+          const y = L.rng.range(0, h);
+          const x = L.rng.range(-w * 0.2, w);
+          const len = L.rng.range(w * 0.2, w * 0.9);
+          const v = L.rng.range(0.82, 1);
+          L.albedo.fillStyle = `rgba(${255 * v},${255 * v},${255 * v},0.35)`;
+          L.albedo.fillRect(x, y, len, 1);
+          L.height.fillStyle = grey(L.rng.range(0.42, 0.58));
+          L.height.fillRect(x, y, len, 1);
+          L.rough.fillStyle = roughStyle(L.rng.range(0.22, 0.42));
+          L.rough.fillRect(x, y, len, 1);
+        }
+      } else {
+        rectAll(L, 0, 0, w, h, '#ffffff', 0.5, [0.62, 1]);
+        grain(L, { cells: 32, oct: 2, seed: 9, albedo: 0.03, height: 0.2, rough: 0.08, speckle: 0.1 });
+      }
+    }),
+  );
+}
+
 // ── printed patterns (shirts, moto decals) ─────────────────────────────────────
 
 const patternCache = new Map<string, THREE.Texture | null>();
