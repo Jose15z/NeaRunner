@@ -42,13 +42,22 @@ function joint(parent: THREE.Object3D, x: number, y: number, z: number) {
 }
 
 const clothCache = new Map<string, THREE.MeshStandardMaterial>();
-/** Character material with a fabric/skin/hair detail texture tinted by `color`. */
+/**
+ * Character material with a fabric/skin/hair detail texture tinted by `color`, using the
+ * physical model where it reads as real:
+ *  - woven fabrics get sheen (the soft bright rim real cloth shows at grazing angles)
+ *  - hair gets anisotropic highlights stretched along the strands
+ *  - skin gets a faint warm emissive in the shadows as a cheap stand-in for light
+ *    scattering under the skin, plus a little sheen for the oily highlight
+ *  - leather/synthetic get a thin clear coat
+ */
 function cloth(color: string, kind: FabricKind) {
   const key = color + kind;
   let m = clothCache.get(key);
   if (!m) {
     const set = fabricSet(kind);
-    m = new THREE.MeshStandardMaterial({
+    const c = new THREE.Color(color);
+    const p = new THREE.MeshPhysicalMaterial({
       color,
       map: set?.map ?? null,
       normalMap: set?.normalMap ?? null,
@@ -56,6 +65,28 @@ function cloth(color: string, kind: FabricKind) {
       roughnessMap: set?.roughnessMap ?? null,
       roughness: set ? 1 : 0.8,
     });
+    if (kind === 'denim' || kind === 'cotton') {
+      p.sheen = 0.8;
+      p.sheenRoughness = 0.7;
+      p.sheenColor = c.clone().lerp(new THREE.Color('#ffffff'), 0.35);
+    } else if (kind === 'hair') {
+      p.anisotropy = 0.7;
+      p.anisotropyRotation = Math.PI / 2;
+      p.sheen = 0.4;
+      p.sheenRoughness = 0.4;
+      p.sheenColor = c.clone().lerp(new THREE.Color('#ffffff'), 0.25);
+    } else if (kind === 'skin') {
+      p.emissive = c.clone().lerp(new THREE.Color('#c0392b'), 0.35);
+      p.emissiveIntensity = 0.06;
+      p.normalScale.set(0.3, 0.3);
+      p.sheen = 0.25;
+      p.sheenRoughness = 0.5;
+      p.sheenColor = new THREE.Color('#ffd9c7');
+    } else {
+      p.clearcoat = kind === 'leather' ? 0.3 : 0.06;
+      p.clearcoatRoughness = 0.45;
+    }
+    m = p;
     clothCache.set(key, m);
   }
   return m;
@@ -100,6 +131,9 @@ const SHAPES = (() => {
   torso.computeVertexNormals();
   return { torso };
 })();
+
+/** One link of a gold curb chain (unit torus, scaled per link). */
+const LINK = new THREE.TorusGeometry(1, 0.32, 6, 12);
 
 const limbCache = new Map<string, THREE.BufferGeometry>();
 /** Capsule of real radius/length (round ends) that tapers ~20% towards the bottom. */
@@ -310,12 +344,27 @@ export function buildHumanoid(look: CharacterLook): Rig {
     for (const sx of [-1, 1]) torso.add(part(GEO.rbox, am, 0.025, 0.12, 0.01, sx * 0.04, 0.1, 0.167 * belly).rotateZ(sx * 0.3));
   }
   if (look.chain) {
-    const chain = new THREE.Mesh(GEO.torus, gold);
-    chain.scale.set(0.13, 0.15, 0.13);
-    chain.rotation.x = Math.PI / 2.4;
-    chain.position.set(0, 0.42, -0.08);
-    torso.add(chain);
-    torso.add(part(GEO.sphereLow, gold, 0.045, 0.055, 0.02, 0, 0.3, -0.16 * belly));
+    // curb chain: small interlocking links around the neck, draping into a V on the chest
+    const front = 0.168 * belly + 0.012;
+    const path: THREE.Vector3[] = [];
+    for (let i = 0; i < 24; i++) {
+      const t = (i / 24) * Math.PI * 2;
+      const c = Math.cos(t);
+      path.push(new THREE.Vector3(Math.sin(t) * 0.105, 0.5 - 0.24 * Math.pow(Math.max(c, 0), 1.4), c > 0 ? -c * front : -c * 0.085));
+    }
+    const curve = new THREE.CatmullRomCurve3(path, true);
+    const n = 56;
+    const X = new THREE.Vector3(1, 0, 0);
+    for (let i = 0; i < n; i++) {
+      const link = new THREE.Mesh(LINK, gold);
+      link.position.copy(curve.getPointAt(i / n));
+      link.quaternion.setFromUnitVectors(X, curve.getTangentAt(i / n));
+      if (i % 2) link.rotateX(Math.PI / 2);
+      link.scale.set(0.011, 0.0072, 0.0072);
+      torso.add(link);
+    }
+    const low = curve.getPointAt(0);
+    torso.add(part(GEO.sphereLow, gold, 0.03, 0.038, 0.012, 0, low.y - 0.035, low.z - 0.008));
   }
 
   if (look.ruana) {
@@ -420,17 +469,31 @@ export function buildHumanoid(look: CharacterLook): Rig {
   if (look.fannyPack) {
     // "canguro" worn across the chest
     const fm = cloth(look.fannyPack, 'synthetic');
-    const pack = part(GEO.capsule, fm, 0.06, 0.18, 0.05, 0.02, 0.34, -0.19 * belly);
-    pack.rotation.z = Math.PI / 2 - 0.45;
-    pack.scale.set(0.055, 0.12, 0.05);
-    torso.add(pack);
-    torso.add(part(GEO.rbox, mat('#d4d4d8', { metal: 0.8, rough: 0.3 }), 0.16, 0.008, 0.01, 0.02, 0.36, -0.24 * belly).rotateZ(0.45));
-    const strap = part(GEO.rbox, mat('#111111', { rough: 0.7 }), 0.03, 0.62, 0.02, 0.0, 0.3, -0.165 * belly);
-    strap.rotation.z = -0.8;
+    // the strap is a closed loop hugging the torso on a tilted plane (left shoulder → right hip)
+    const k = 0.62;
+    const yc = 0.28;
+    const rx = (look.jacket ? 0.25 : 0.232) * belly;
+    const rz = (look.jacket ? 0.2 : 0.182) * belly;
+    const loop: THREE.Vector3[] = [];
+    for (let i = 0; i < 36; i++) {
+      const t = (i / 36) * Math.PI * 2;
+      const x = Math.cos(t) * rx;
+      loop.push(new THREE.Vector3(x, yc + k * x, Math.sin(t) * rz));
+    }
+    const strap = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true), 72, 0.011, 6, true), cloth('#111111', 'synthetic'));
+    strap.castShadow = true;
     torso.add(strap);
-    const strapB = part(GEO.rbox, mat('#111111', { rough: 0.7 }), 0.03, 0.62, 0.02, 0.0, 0.3, 0.165 * belly);
-    strapB.rotation.z = -0.8;
-    torso.add(strapB);
+    // pouch on the front of the chest, following the strap's angle
+    const pouch = new THREE.Group();
+    pouch.position.set(0, yc, -rz - 0.03);
+    pouch.rotation.z = Math.atan(k);
+    torso.add(pouch);
+    const body = part(GEO.capsule, fm, 0.048, 0.07, 0.032, 0, 0, 0);
+    body.rotation.z = Math.PI / 2;
+    pouch.add(body);
+    pouch.add(part(GEO.rbox, mat('#27272a', { rough: 0.6 }), 0.2, 0.006, 0.008, 0, 0.014, -0.03)); // zipper track
+    pouch.add(part(GEO.rbox, mat('#d4d4d8', { metal: 0.9, rough: 0.25 }), 0.012, 0.022, 0.006, 0.06, 0.004, -0.034)); // zipper pull
+    pouch.add(part(GEO.rbox, cloth(shade(look.fannyPack, 0.6), 'synthetic'), 0.05, 0.026, 0.006, -0.04, -0.016, -0.03)); // logo patch
   }
   if (look.towel) {
     // small driver's towel folded over the right shoulder
