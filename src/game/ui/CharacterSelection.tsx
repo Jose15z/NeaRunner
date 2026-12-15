@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useGame } from '../core/GameState';
+import { CharacterPreview } from './CharacterPreview';
 import { CHARACTERS, lookFor, type CharacterLook } from '../data/characters';
 import { Button } from '../../components/Button';
 
@@ -13,21 +15,36 @@ function Swatches({ look }: { look: CharacterLook }) {
   );
 }
 
-/** The selected character is shown live in the 3D menu scene behind this panel. */
+/**
+ * Character list with a 3D preview on top: "Ver" shows any character or outfit (owned or
+ * not) on the turntable, so players can try a look before paying for it.
+ */
 export function CharacterSelection() {
   const save = useGame((s) => s.save);
   const buy = useGame((s) => s.buyCharacter);
   const select = useGame((s) => s.selectCharacter);
   const buyOutfit = useGame((s) => s.buyOutfit);
   const selectOutfit = useGame((s) => s.selectOutfit);
+  const [preview, setPreview] = useState<{ id: string; outfit: string }>(() => ({
+    id: save.selectedCharacter,
+    outfit: save.selectedOutfits[save.selectedCharacter] ?? 'base',
+  }));
+  const shown = CHARACTERS.find((c) => c.id === preview.id) ?? CHARACTERS[0];
+  const shownOutfit = shown.outfits?.find((o) => o.id === preview.outfit);
+  const shownOwned = save.unlockedCharacters.includes(shown.id) && (!shownOutfit || save.unlockedOutfits.includes(`${shown.id}:${shownOutfit.id}`));
   return (
     <div className="card-list">
+      <CharacterPreview
+        look={lookFor(shown, preview.outfit)}
+        title={shown.name}
+        subtitle={`${shownOutfit?.name ?? 'Pinta original'}${shownOwned ? '' : ' · vista previa'}`}
+      />
       {CHARACTERS.map((c) => {
         const owned = save.unlockedCharacters.includes(c.id);
         const selected = save.selectedCharacter === c.id;
         const worn = save.selectedOutfits[c.id] ?? 'base';
         return (
-          <div key={c.id} className={`card card-wrap ${selected ? 'card-selected' : ''}`}>
+          <div key={c.id} className={`card card-wrap ${selected ? 'card-selected' : ''} ${preview.id === c.id ? 'card-previewed' : ''}`}>
             <div className="card-row">
               <Swatches look={lookFor(c, worn)} />
               <div className="card-main">
@@ -36,35 +53,61 @@ export function CharacterSelection() {
                 {c.perk && <small>⭐ {c.perk}</small>}
               </div>
               <div className="card-act">
+                <button className="peek" onClick={() => setPreview({ id: c.id, outfit: worn })} aria-label={`Ver a ${c.name}`} disabled={preview.id === c.id && preview.outfit === worn}>
+                  👁<span className="peek-text"> Ver</span>
+                </button>
                 {owned ? (
-                  <Button variant={selected ? 'primary' : 'secondary'} onClick={() => select(c.id)} disabled={selected}>
+                  <Button
+                    variant={selected ? 'primary' : 'secondary'}
+                    onClick={() => {
+                      select(c.id);
+                      setPreview({ id: c.id, outfit: worn });
+                    }}
+                    disabled={selected}
+                  >
                     {selected ? 'Elegido' : 'Elegir'}
                   </Button>
                 ) : (
-                  <Button variant="primary" onClick={() => buy(c.id)} disabled={save.coins < c.price}>
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      buy(c.id);
+                      setPreview({ id: c.id, outfit: 'base' });
+                    }}
+                    disabled={save.coins < c.price}
+                  >
                     🪙 {c.price.toLocaleString('es-CO')}
                   </Button>
                 )}
               </div>
             </div>
-            {owned && c.outfits && c.outfits.length > 0 && (
+            {c.outfits && c.outfits.length > 0 && (
               <div className="outfits">
                 {[{ id: 'base', name: 'Original', price: 0 }, ...c.outfits].map((o) => {
                   const have = o.id === 'base' || save.unlockedOutfits.includes(`${c.id}:${o.id}`);
                   const on = worn === o.id;
                   const look = lookFor(c, o.id);
+                  const peeking = preview.id === c.id && preview.outfit === o.id;
                   return (
-                    <button
-                      key={o.id}
-                      className={`outfit ${on ? 'outfit-on' : ''}`}
-                      disabled={on || (!have && save.coins < o.price)}
-                      onClick={() => (have ? selectOutfit(c.id, o.id) : buyOutfit(c.id, o.id))}
-                      title={o.name}
-                    >
-                      <span className="outfit-dot" style={{ background: `linear-gradient(135deg, ${look.ruana ?? look.jacket ?? look.shirt} 55%, ${look.patternColor ?? look.pants} 55%)` }} />
-                      <span className="outfit-name">{o.name}</span>
-                      <span className="outfit-price">{on ? 'Puesta' : have ? 'Poner' : `🪙 ${o.price.toLocaleString('es-CO')}`}</span>
-                    </button>
+                    <div key={o.id} className={`outfit-wrap ${peeking ? 'outfit-peek' : ''}`}>
+                      <button
+                        className={`outfit ${on && owned ? 'outfit-on' : ''}`}
+                        disabled={!owned || on || (!have && save.coins < o.price)}
+                        onClick={() => {
+                          if (have) selectOutfit(c.id, o.id);
+                          else buyOutfit(c.id, o.id);
+                          setPreview({ id: c.id, outfit: o.id });
+                        }}
+                        title={owned ? o.name : `Desbloquee a ${c.name} para usar esta pinta`}
+                      >
+                        <span className="outfit-dot" style={{ background: `linear-gradient(135deg, ${look.ruana ?? look.jacket ?? look.shirt} 55%, ${look.patternColor ?? look.pants} 55%)` }} />
+                        <span className="outfit-name">{o.name}</span>
+                        <span className="outfit-price">{!owned ? (o.price ? `🪙 ${o.price.toLocaleString('es-CO')}` : '—') : on ? 'Puesta' : have ? 'Poner' : `🪙 ${o.price.toLocaleString('es-CO')}`}</span>
+                      </button>
+                      <button className="peek peek-mini" onClick={() => setPreview({ id: c.id, outfit: o.id })} aria-label={`Ver ${o.name} de ${c.name}`} disabled={peeking}>
+                        👁
+                      </button>
+                    </div>
                   );
                 })}
               </div>
