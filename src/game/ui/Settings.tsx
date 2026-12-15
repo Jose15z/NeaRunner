@@ -22,10 +22,6 @@ export function Settings() {
         <span>Vibración de cámara</span>
         <input type="checkbox" checked={settings.shake} onChange={(e) => update({ shake: e.target.checked })} />
       </label>
-      <label className="row">
-        <span>Botones táctiles en pantalla</span>
-        <input type="checkbox" checked={settings.showTouchButtons} onChange={(e) => update({ showTouchButtons: e.target.checked })} />
-      </label>
       <div className="quality">
         <span>Calidad gráfica</span>
         <div className="seg-control">

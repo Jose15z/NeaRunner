@@ -7,7 +7,6 @@ export interface Settings {
   sfxVolume: number;
   voices: boolean;
   quality: Quality;
-  showTouchButtons: boolean;
   shake: boolean;
 }
 
@@ -61,7 +60,6 @@ export function defaultSave(): SaveData {
       sfxVolume: 0.8,
       voices: true,
       quality: 'high',
-      showTouchButtons: true,
       shake: true,
     },
   };

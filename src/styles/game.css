@@ -549,38 +549,6 @@ body,
   font-weight: 900;
 }
 
-.touch-pad {
-  display: none;
-  position: absolute;
-  bottom: max(14px, env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-  gap: 18px;
-  align-items: center;
-  pointer-events: auto;
-  opacity: 0.55;
-}
-.touch-pad button {
-  width: 62px;
-  height: 52px;
-  border-radius: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  background: rgba(18, 12, 28, 0.55);
-  color: #fff;
-  font-size: 1.4rem;
-  touch-action: none;
-}
-.touch-mid {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-@media (pointer: coarse) {
-  .touch-pad {
-    display: flex;
-  }
-}
-
 /* ─── overlays & modals ───────────────────────────────── */
 .overlay {
   position: absolute;

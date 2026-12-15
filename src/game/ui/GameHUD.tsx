@@ -14,7 +14,6 @@ export function GameHUD() {
   const bubbles = useGame((s) => s.bubbles);
   const zone = useGame((s) => s.zoneBanner);
   const toast = useGame((s) => s.toast);
-  const touch = useGame((s) => s.save.settings.showTouchButtons);
   const gap = 1 - hud.danger;
 
   return (
@@ -112,16 +111,6 @@ export function GameHUD() {
         </button>
       )}
 
-      {touch && (
-        <div className="touch-pad" data-ui>
-          <button onPointerDown={() => engine.input('left')} aria-label="Izquierda">◀</button>
-          <div className="touch-mid">
-            <button onPointerDown={() => engine.input('jump')} aria-label="Saltar">▲</button>
-            <button onPointerDown={() => engine.input('slide')} aria-label="Deslizarse">▼</button>
-          </div>
-          <button onPointerDown={() => engine.input('right')} aria-label="Derecha">▶</button>
-        </div>
-      )}
     </div>
   );
 }
