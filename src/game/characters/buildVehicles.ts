@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GEO, mat, roundPolygon, smoothNormals } from '../world/assets';
 import { patternTexture } from '../world/textures';
+import { loftProfile, type LoftOpts } from '../world/loft';
 import { brushedMetal, carPaint, chrome, plastic as plasticM, rubber as rubberM } from '../world/vehicleMaterials';
 import type { MotoDecal, MotoExtra } from '../data/characters';
 
@@ -51,7 +52,9 @@ function tube(g: THREE.Object3D, material: THREE.Material, r: number, a: THREE.V
 }
 
 /** Side profile (y, z in the moto's frame) extruded symmetrically across x. */
-function profile(raw: [number, number][], width: number, bevel = 0.03) {
+function profile(raw: [number, number][], width: number, bevel = 0.03, loft?: LoftOpts) {
+  // a smooth loft for the big rounded parts; plain bevelled extrusions for thin plates
+  if (loft) return loftProfile(raw.map(([y, z]) => [z, y] as [number, number]), width, loft);
   const pts = roundPolygon(raw, 2, 0.2);
   const sh = new THREE.Shape();
   // shape x = -z (front to the right), shape y = y
@@ -187,7 +190,7 @@ export function buildMoto(color: string, accent: string, decal?: MotoDecal, deca
     m(g, GEO.cyl, '#27272a', [0.05, 0.015, 0.035], [sx * 0.33, 1.44, -0.42], { metal: 0.3, rough: 0.3 }).rotation.x = Math.PI / 2;
   }
   // front number-plate cowl with round headlight
-  const cowl = new THREE.Mesh(profile([[0.9, -0.62], [1.18, -0.56], [1.22, -0.6], [0.88, -0.7]], 0.3, 0.02), plastic);
+  const cowl = new THREE.Mesh(profile([[0.9, -0.62], [1.18, -0.56], [1.22, -0.6], [0.88, -0.7]], 0.3, 0.02, { squircle: 3.5, tumble: 0.1, tuck: 0.05, endRound: 0.25, planTaper: 0.2 }), plastic);
   cowl.castShadow = true;
   g.add(cowl);
   m(g, GEO.cyl, '#e5e7eb', [0.085, 0.03, 0.085], [0, 1.04, -0.66], { metal: 0.6, rough: 0.2 }).rotation.x = Math.PI / 2 - 0.3;
@@ -252,13 +255,11 @@ export function buildMoto(color: string, accent: string, decal?: MotoDecal, deca
   tube(g, mat('#3f3f46', { metal: 0.7, rough: 0.5 }), 0.012, V(0.12, 0.3, 0.08), V(0.12, 0.3, 0.62));
 
   // ── bodywork: sculpted tank, side covers, long flat seat, tail with taillight
-  const tank = new THREE.Mesh(profile([[0.9, -0.46], [1.08, -0.4], [1.08, -0.04], [0.98, 0.16], [0.86, 0.16], [0.82, -0.3]], 0.36, 0.06), paint);
+  const tank = new THREE.Mesh(profile([[0.9, -0.46], [1.08, -0.4], [1.08, -0.04], [0.98, 0.16], [0.86, 0.16], [0.82, -0.3]], 0.36, 0.06, { squircle: 2.8, tumble: 0.28, tuck: 0.3, endRound: 0.22, planTaper: 0.3 }), paint);
   tank.castShadow = true;
   g.add(tank);
-  m(g, GEO.cyl, '#d4d4d8', [0.04, 0.02, 0.04], [0, 1.1, -0.28], { metal: 0.9, rough: 0.2 });
+  m(g, GEO.cyl, '#d4d4d8', [0.04, 0.02, 0.04], [0, 1.075, -0.26], { metal: 0.9, rough: 0.2 });
   for (const sx of [-1, 1]) {
-    const pad = m(g, GEO.rbox, '#111', [0.01, 0.12, 0.22], [sx * 0.185, 0.97, -0.14], { rough: 0.9 });
-    pad.rotation.x = 0.1;
     // number side cover in the skin's paint with a white number oval
     const side = new THREE.Mesh(profile([[0.66, 0.3], [0.94, 0.24], [0.94, 0.62], [0.82, 0.68], [0.66, 0.48]], 0.04, 0.012), paint);
     side.position.x = sx * 0.15;
@@ -266,11 +267,11 @@ export function buildMoto(color: string, accent: string, decal?: MotoDecal, deca
     g.add(side);
     m(g, GEO.sphereLow, '#fafafa', [0.006, 0.075, 0.1], [sx * 0.175, 0.81, 0.45], { rough: 0.4 });
   }
-  const seat = new THREE.Mesh(profile([[0.94, 0.0], [1.02, 0.08], [1.0, 0.82], [0.95, 0.88], [0.92, 0.7]], 0.3, 0.05), plasticM('#1a1a1a', 0.85));
+  const seat = new THREE.Mesh(profile([[0.94, 0.0], [1.02, 0.08], [1.0, 0.82], [0.95, 0.88], [0.92, 0.7]], 0.3, 0.05, { squircle: 3.2, tumble: 0.2, tuck: 0.05, endRound: 0.12, planTaper: 0.35 }), plasticM('#1a1a1a', 0.85));
   seat.castShadow = true;
   g.add(seat);
   m(g, GEO.rbox, accent, [0.31, 0.012, 0.6], [0, 0.95, 0.42], { rough: 0.7 });
-  const tail = new THREE.Mesh(profile([[0.9, 0.82], [1.0, 0.86], [1.06, 1.15], [1.02, 1.18], [0.9, 1.0]], 0.2, 0.02), accentM);
+  const tail = new THREE.Mesh(profile([[0.9, 0.82], [1.0, 0.86], [1.06, 1.15], [1.02, 1.18], [0.9, 1.0]], 0.2, 0.02, { squircle: 3.5, tumble: 0.15, tuck: 0.1, endRound: 0.12, planTaper: 0.4 }), accentM);
   tail.castShadow = true;
   g.add(tail);
   m(g, GEO.rbox, '#b91c1c', [0.1, 0.04, 0.03], [0, 1.01, 1.12], { emissive: '#ff2a2a', emissiveIntensity: 1.5 });
