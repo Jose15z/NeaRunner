@@ -1,3 +1,4 @@
+import { EnvironmentReflections } from '../game/world/EnvironmentReflections';
 import { useMemo } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
@@ -86,7 +87,8 @@ export function Showroom() {
   const cam: [number, number, number] = [tx + Math.sin(yaw) * dist, ty + dist * 0.2, tz - Math.cos(yaw) * dist];
   return (
     <Canvas shadows camera={{ position: cam, fov: 45 }} style={{ position: 'fixed', inset: 0, background: '#9ec5e8' }}>
-      <hemisphereLight args={['#dfefff', '#6b5a45', 1.1]} />
+      <EnvironmentReflections />
+      <hemisphereLight args={['#dfefff', '#6b5a45', 0.7]} />
       <directionalLight position={[20, 30, -15]} intensity={2.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-80} shadow-camera-right={80} shadow-camera-top={40} shadow-camera-bottom={-40} />
       <Lineup only={only} />
       <OrbitControls target={[tx, Number(q.get('ty') ?? (only === 'motos' ? 0.7 : 1)), tz]} makeDefault />

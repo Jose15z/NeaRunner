@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { grassSet } from './textures';
+import { EnvironmentReflections } from './EnvironmentReflections';
 
 const GROUND_SIZE = 900;
 const GROUND_REPEAT = 150;
@@ -176,12 +177,14 @@ export function EnvironmentManager() {
     light.intensity = L.sunI;
     hemi.current.color.copy(L.ambient);
     hemi.current.groundColor.copy(L.mountain).multiplyScalar(0.6);
-    hemi.current.intensity = L.ambI;
+    // the environment map now supplies most of the sky light, so the hemisphere only fills
+    hemi.current.intensity = L.ambI * 0.6;
   });
 
   const shadowSize = quality === 'high' ? 2048 : 1024;
   return (
     <>
+      <EnvironmentReflections />
       <hemisphereLight ref={hemi} args={['#bcd2ff', '#556b2f', 0.9]} />
       <directionalLight
         ref={sun}
