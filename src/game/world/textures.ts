@@ -971,7 +971,7 @@ export type FabricKind = 'denim' | 'cotton' | 'leather' | 'hair' | 'skin' | 'syn
  */
 export function fabricSet(kind: FabricKind) {
   return cached(`fabric-${kind}`, () =>
-    makeSet(128, 128, 101 + kind.length, kind === 'skin' ? 0.6 : 1.6, (L) => {
+    makeSet(256, 256, 101 + kind.length, kind === 'skin' ? 0.5 : 1.8, (L) => {
       const { w, h } = L;
       rectAll(L, 0, 0, w, h, '#ffffff', 0.5, [0.85, 1]);
       if (kind === 'denim') {
@@ -1027,6 +1027,22 @@ export function fabricSet(kind: FabricKind) {
         // skin: soft mottling and very fine pores, slightly lower roughness
         rectAll(L, 0, 0, w, h, null, null, [0.55, 1]);
         grain(L, { cells: 5, oct: 4, seed: 15, albedo: 0.08, height: 0.04, rough: 0.12, speckle: 0.05 });
+        // pores: tiny dimples that catch the light and break up the highlight
+        for (let k = 0; k < 1400; k++) {
+          const x = L.rng.range(0, w);
+          const y = L.rng.range(0, h);
+          L.height.fillStyle = grey(L.rng.range(0.44, 0.48));
+          L.height.fillRect(x, y, 1, 1);
+          L.rough.fillStyle = roughStyle(L.rng.range(0.62, 0.75));
+          L.rough.fillRect(x, y, 1.5, 1.5);
+        }
+        // faint redness and freckle-like mottling (multiplied into the skin colour)
+        for (let k = 0; k < 60; k++) {
+          L.albedo.fillStyle = `rgba(190,90,80,${L.rng.range(0.03, 0.07)})`;
+          L.albedo.beginPath();
+          L.albedo.arc(L.rng.range(0, w), L.rng.range(0, h), L.rng.range(4, 18), 0, Math.PI * 2);
+          L.albedo.fill();
+        }
       }
     }),
   );
