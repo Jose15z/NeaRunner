@@ -54,7 +54,7 @@ export function CharacterSelection() {
                 {c.perk && <small>⭐ {c.perk}</small>}
               </div>
               <div className="card-act">
-                <button className="peek" onClick={() => setPreview({ id: c.id, outfit: worn })} aria-label={`Ver a ${c.name}`} disabled={preview.id === c.id && preview.outfit === worn}>
+                <button type="button" className="peek" onClick={() => setPreview({ id: c.id, outfit: worn })} aria-label={`Ver a ${c.name}`} disabled={preview.id === c.id && preview.outfit === worn}>
                   👁<span className="peek-text"> Ver</span>
                 </button>
                 {owned ? (
@@ -93,6 +93,7 @@ export function CharacterSelection() {
                   return (
                     <div key={o.id} className={`outfit-wrap ${peeking ? 'outfit-peek' : ''}`}>
                       <button
+                        type="button"
                         className={`outfit ${on && owned ? 'outfit-on' : ''}`}
                         disabled={!owned || on || (!have && save.coins < o.price)}
                         onClick={() => {
@@ -112,7 +113,7 @@ export function CharacterSelection() {
                         <span className="outfit-name">{o.name}</span>
                         <span className="outfit-price">{!owned ? (o.price ? `🪙 ${num(o.price)}` : '—') : on ? 'Puesta' : have ? 'Poner' : `🪙 ${num(o.price)}`}</span>
                       </button>
-                      <button className="peek peek-mini" onClick={() => setPreview({ id: c.id, outfit: o.id })} aria-label={`Ver ${o.name} de ${c.name}`} disabled={peeking}>
+                      <button type="button" className="peek peek-mini" onClick={() => setPreview({ id: c.id, outfit: o.id })} aria-label={`Ver ${o.name} de ${c.name}`} disabled={peeking}>
                         👁
                       </button>
                     </div>
