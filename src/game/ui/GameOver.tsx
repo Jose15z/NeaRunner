@@ -9,6 +9,14 @@ const NEA_EXCUSES = [
   'El Nea: "Es que el Metro venía lleno…"',
 ];
 
+const COLORS = ['#ffd23f', '#ff2e88', '#25d9e8', '#16c060', '#ffffff'];
+const CONFETTI = Array.from({ length: 36 }, (_, i) => ({
+  x: (i * 37) % 100,
+  color: COLORS[i % COLORS.length],
+  delay: ((i * 13) % 10) / 10,
+  dur: 2.2 + ((i * 7) % 10) / 8,
+}));
+
 async function share(score: number, distance: number, showToast: (t: string) => void) {
   const text = `Le saqué ${num(score)} puntos y ${num(distance)} m a La Cobradora en NEA RUNNER. ¿Usted cuánto aguanta?`;
   const url = 'https://nea-runner.vercel.app/';
@@ -35,6 +43,13 @@ export function GameOver() {
   const excuse = NEA_EXCUSES[(s.coins + Math.floor(s.distance)) % NEA_EXCUSES.length];
   return (
     <div className="overlay overlay-gameover" data-ui>
+      {result.newBest && (
+        <div className="confetti" aria-hidden>
+          {CONFETTI.map((c, i) => (
+            <i key={i} style={{ left: `${c.x}%`, background: c.color, animationDelay: `${c.delay}s`, animationDuration: `${c.dur}s` }} />
+          ))}
+        </div>
+      )}
       <div className="panel panel-gameover">
         <div className="caught-stamp">¡LO COGIERON!</div>
         <p className="caught-quote">La Cobradora: "{result.quote}"</p>
