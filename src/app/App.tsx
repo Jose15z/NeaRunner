@@ -30,6 +30,7 @@ export function App() {
   const openModal = useGame((s) => s.openModal);
   const settings = useGame((s) => s.save.settings);
   const webglError = useGame((s) => s.webglError);
+  const toast = useGame((s) => s.toast);
   const [webgl] = useState(hasWebGL);
 
   useEffect(() => {
@@ -84,6 +85,11 @@ export function App() {
         <Modal title="Controles" onClose={close}>
           <ControlsHelp />
         </Modal>
+      )}
+      {toast && screen !== 'playing' && screen !== 'paused' && (
+        <div className="toast toast-menu" key={toast} role="status">
+          {toast}
+        </div>
       )}
       <div className="rotate-hint" data-ui>
         📱↻ Gire el celular para jugar más cómodo
