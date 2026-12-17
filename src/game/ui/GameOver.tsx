@@ -105,6 +105,7 @@ export function GameOver() {
             MENÚ PRINCIPAL
           </Button>
         </div>
+        <p className="key-hint">Enter o Espacio para volver a correr</p>
       </div>
     </div>
   );
