@@ -191,6 +191,7 @@ function printMat(text: string, ink: string, big: boolean) {
 function alpargata(parent: THREE.Object3D, upper: THREE.Material, y: number, z: number) {
   const g = new THREE.Group();
   g.position.set(0, y, z);
+  g.scale.set(0.9, 1, 0.86);
   parent.add(g);
   const jute = mat('#c9a66b', { rough: 1 });
   const sole = part(GEO.capsule, jute, 0.07, 0.17, 0.03, 0, -0.04, 0);
@@ -216,6 +217,7 @@ function alpargata(parent: THREE.Object3D, upper: THREE.Material, y: number, z: 
 function sneaker(parent: THREE.Object3D, upper: THREE.Material, accent: THREE.Material, y: number, z: number) {
   const g = new THREE.Group();
   g.position.set(0, y, z);
+  g.scale.set(0.88, 0.94, 0.84); // real shoe size, not clown shoes
   parent.add(g);
   const sole = mat('#f5f5f4', { rough: 0.6 });
   const upperM = part(GEO.capsule, upper, 0.075, 0.18, 0.08, 0, 0.03, 0);
@@ -499,7 +501,7 @@ export function buildHumanoid(look: CharacterLook): Rig {
 
   const neck = joint(torso, 0, 0.5, 0);
   neck.add(part(organicLimb(0.064, 0.09, 'neck', 1, 0, 1), skin, 1, 1, 1, 0, 0.05, 0));
-  const head = joint(neck, 0, 0.08 + headS * 0.9, -0.012);
+  const head = joint(neck, 0, 0.055 + headS * 0.9, -0.012);
   head.add(part(SHAPES.head, skin, headS, headS * 1.05, headS * 0.98, 0, 0, 0));
   // ears
   for (const sx of [-1, 1]) head.add(part(SHAPES.ear, skin, sx * headS * 0.1, headS * 0.24, headS * 0.15, sx * headS * 0.95, 0, headS * 0.02));
@@ -751,19 +753,27 @@ export function buildHumanoid(look: CharacterLook): Rig {
     el.add(part(organicLimb(0.054, 0.18, 'foreArm', look.jacket ? 0.45 : 1, look.jacket ? 0.045 : 0), look.jacket ? sleeve : skin, 1, 1, 1, 0, -0.12, 0));
     if (look.jacket) el.add(part(GEO.cyl, cloth(shade(look.jacket, 0.7), 'synthetic'), 0.055, 0.05, 0.055, 0, -0.24, 0));
     // hand: padded palm, four slightly curled fingers of different lengths and a thumb
-    el.add(part(GEO.sphere, skin, 0.046, 0.055, 0.026, 0, -0.31, 0));
-    const lengths = [0.026, 0.032, 0.03, 0.022];
+    // hand at real size (about as long as the face): a flatter palm, a wrist that blends into
+    // the forearm, fingers in two joints curling a little more at the tips, and a thumb
+    el.add(part(GEO.sphere, skin, 0.034, 0.03, 0.022, 0, -0.27, 0)); // wrist
+    el.add(part(GEO.sphere, skin, 0.045, 0.056, 0.021, 0, -0.315, 0));
+    const lengths = [0.04, 0.047, 0.045, 0.036];
     lengths.forEach((fl, i) => {
       const x = -0.03 + i * 0.02;
-      const f = joint(el, x, -0.35, 0.002);
-      f.rotation.x = 0.35;
-      f.rotation.z = (i - 1.5) * -0.06;
-      f.add(part(organicLimb(0.0105, fl, 'plain', 0, 0, 0.85), skin, 1, 1, 1, 0, -fl / 2 - 0.006, 0));
-      if (look.nails) f.add(part(GEO.sphereLow, mat(look.nails, { rough: 0.2 }), 0.009, 0.012, 0.005, 0, -fl - 0.008, -0.008));
+      const f = joint(el, x, -0.36, 0.002);
+      f.rotation.x = 0.3;
+      f.rotation.z = (i - 1.5) * -0.05;
+      const a = fl * 0.55;
+      f.add(part(organicLimb(0.0105, a, 'plain', 0, 0, 0.85), skin, 1, 1, 1, 0, -a / 2 - 0.004, 0));
+      const tip = joint(f, 0, -a - 0.004, 0);
+      tip.rotation.x = 0.45;
+      const b = fl - a;
+      tip.add(part(organicLimb(0.009, b, 'plain', 0, 0, 0.85), skin, 1, 1, 1, 0, -b / 2, 0));
+      if (look.nails) tip.add(part(GEO.sphereLow, mat(look.nails, { rough: 0.2 }), 0.008, 0.011, 0.004, 0, -b + 0.002, -0.007));
     });
-    const thumb = joint(el, 0.038, -0.3, -0.012);
-    thumb.rotation.set(0.5, 0, 0.55);
-    thumb.add(part(organicLimb(0.012, 0.024, 'plain', 0, 0, 0.85), skin, 1, 1, 1, 0, -0.018, 0));
+    const thumb = joint(el, 0.04, -0.3, -0.014);
+    thumb.rotation.set(0.5, 0, 0.5);
+    thumb.add(part(organicLimb(0.012, 0.036, 'plain', 0, 0, 0.85), skin, 1, 1, 1, 0, -0.024, 0));
   }
   if (look.watch) {
     elbowL.add(part(GEO.cyl, mat('#111111', { rough: 0.6 }), 0.05, 0.03, 0.05, 0, -0.25, 0));
