@@ -15,13 +15,17 @@ npm run build    # tsc + vite build
 
 ## Controles
 
-| Acción | Teclado | Móvil |
-|---|---|---|
-| Carril / ruta | A ← · D → | deslizar izq/der |
-| Saltar | W ↑ Espacio | deslizar arriba |
-| Deslizarse | S ↓ | deslizar abajo |
-| Pitazo (habilidad) | E | doble toque |
-| Pausa | ESC | botón ⏸ |
+| Acción | Teclado | Móvil | Control (Xbox/PS) |
+|---|---|---|---|
+| Carril / ruta | A ← · D → | deslizar izq/der | cruceta o palanca ← → |
+| Saltar | W ↑ Espacio | deslizar arriba | Ⓐ / ✕ |
+| Deslizarse | S ↓ | deslizar abajo | Ⓑ / ◯ |
+| Pitazo (habilidad) | E | botón 📯 | Ⓧ / ▢ |
+| Pausa | ESC · P | botón ❚❚ | Start |
+| Reanudar | Enter · ESC | Continuar | Start |
+| Silenciar | M | Pausa → 🔇 | — |
+
+Los gestos se pueden encadenar sin levantar el dedo (izquierda y luego arriba). Al quitar la pausa hay una cuenta 3‑2‑1.
 
 ## Arquitectura
 
@@ -34,5 +38,7 @@ npm run build    # tsc + vite build
 - `src/game/ui`: menú, HUD, pausa, game over, ajustes, personajes, tienda y misiones.
 
 Zonas: El Centro, Metro, Metrocable, Comuna 13, Tranvía de Ayacucho, Laureles/El Poblado.
+
+En **Personajes** hay un visor 3D: el botón 👁 muestra cualquier personaje o pinta antes de comprarla. **Ajustes** incluye silencio, vibración del celular, contador de FPS y borrar progreso. **Misiones** muestra estadísticas de toda la vida (distancia total, tiempo corriendo).
 
 El progreso se guarda en `localStorage` (`nea-runner-save-v1`). La calidad (baja, media o alta) ajusta el DPR y las sombras. El juego se pausa al ocultar la pestaña.
