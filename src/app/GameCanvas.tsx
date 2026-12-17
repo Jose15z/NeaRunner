@@ -14,12 +14,15 @@ import { PostFX } from '../game/effects/PostFX';
 export function GameCanvas() {
   const quality = useGame((s) => s.save.settings.quality);
   const setWebglError = useGame((s) => s.setWebglError);
+  // nothing moves while paused: stop drawing frames to save battery (the last frame stays on screen)
+  const frozen = useGame((s) => s.screen === 'paused');
   const dpr: [number, number] = quality === 'low' ? [0.6, 0.9] : quality === 'medium' ? [0.9, 1.4] : [1, 1.5];
 
   return (
     <Canvas
       key={quality}
       className="game-canvas"
+      frameloop={frozen ? 'demand' : 'always'}
       dpr={dpr}
       shadows={quality !== 'low' ? { type: THREE.PCFSoftShadowMap } : false}
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
