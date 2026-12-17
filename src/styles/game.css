@@ -1635,3 +1635,25 @@ kbd {
   height: 100%;
   background: var(--yellow);
 }
+
+.ability-chip {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: 110px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 1.6rem;
+  padding: 6px 8px;
+  border-radius: 14px;
+  background: rgba(18, 12, 28, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  pointer-events: none;
+  opacity: 0.85;
+}
+.ability-chip small {
+  font-size: 0.5rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}

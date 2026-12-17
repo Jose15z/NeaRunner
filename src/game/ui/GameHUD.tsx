@@ -7,6 +7,9 @@ import type { BranchDir } from '../world/TrackSegment';
 const ARROW: Record<BranchDir, string> = { left: '⬅', straight: '⬆', right: '➡' };
 const LABEL: Record<BranchDir, string> = { left: 'IZQUIERDA', straight: 'DERECHO', right: 'DERECHA' };
 
+// phones play with gestures only: no pause or ability buttons over the game
+const touch = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+
 export function GameHUD() {
   const hud = useGame((s) => s.hud);
   const pause = useGame((s) => s.pause);
@@ -34,9 +37,11 @@ export function GameHUD() {
           <span className="hud-chip coins" key={hud.coins}>
             🪙 {hud.coins}
           </span>
-          <button data-ui className="hud-pause" onClick={pause} aria-label="Pausa">
-            ❚❚
-          </button>
+          {!touch && (
+            <button data-ui className="hud-pause" onClick={pause} aria-label="Pausa">
+              ❚❚
+            </button>
+          )}
         </div>
       </div>
 
@@ -111,7 +116,14 @@ export function GameHUD() {
         </div>
       )}
 
-      {hud.pitos > 0 && (
+      {hud.pitos > 0 && touch && (
+        <div className="ability-chip" aria-label={`Pitazos: ${hud.pitos}. Doble toque para usar`}>
+          {POWERUPS.pito.icon}
+          <small>2 TOQUES ×{hud.pitos}</small>
+        </div>
+      )}
+
+      {hud.pitos > 0 && !touch && (
         <button
           data-ui
           className="ability-btn"
