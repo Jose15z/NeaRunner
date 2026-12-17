@@ -14,6 +14,7 @@ export function GameHUD() {
   const bubbles = useGame((s) => s.bubbles);
   const zone = useGame((s) => s.zoneBanner);
   const toast = useGame((s) => s.toast);
+  const countdown = useGame((s) => s.countdown);
   const gap = 1 - hud.danger;
 
   return (
@@ -92,6 +93,12 @@ export function GameHUD() {
           </div>
         ))}
       </div>
+
+      {countdown > 0 && (
+        <div className="countdown" key={countdown} aria-live="assertive">
+          {countdown}
+        </div>
+      )}
 
       {toast && (
         <div className="toast" key={toast}>

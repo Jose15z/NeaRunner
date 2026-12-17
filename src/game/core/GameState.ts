@@ -51,6 +51,8 @@ interface GameStore {
   toast: string | null;
   result: RunResult | null;
   webglError: string | null;
+  /** 3‑2‑1 shown after unpausing; the engine stays frozen until it reaches 0 */
+  countdown: number;
 
   startGame: () => void;
   pause: () => void;
@@ -128,19 +130,38 @@ export const useGame = create<GameStore>((set, get) => ({
   toast: null,
   result: null,
   webglError: null,
+  countdown: 0,
 
   startGame: () => {
     engine.start(buildSetup(get().save));
-    set({ screen: 'playing', modal: null, hud: emptyHud, decision: null, bubbles: [], result: null, zoneBanner: 'centro' });
+    set({ screen: 'playing', modal: null, countdown: 0, hud: emptyHud, decision: null, bubbles: [], result: null, zoneBanner: 'centro' });
   },
   pause: () => {
     if (get().screen !== 'playing') return;
     engine.pause();
-    set({ screen: 'paused' });
+    set({ screen: 'paused', countdown: 0 });
   },
   resume: () => {
-    engine.resume();
-    set({ screen: 'playing', modal: null });
+    if (get().screen !== 'paused') {
+      engine.resume();
+      set({ screen: 'playing', modal: null, countdown: 0 });
+      return;
+    }
+    // give the player a moment to get their fingers back on the keys
+    set({ screen: 'playing', modal: null, countdown: 3 });
+    const tick = (n: number) =>
+      setTimeout(() => {
+        const st = get();
+        if (st.screen !== 'playing' || st.countdown !== n) return;
+        if (n <= 1) {
+          engine.resume();
+          set({ countdown: 0 });
+        } else {
+          set({ countdown: n - 1 });
+          tick(n - 1);
+        }
+      }, 550);
+    tick(3);
   },
   restart: () => get().startGame(),
   goMenu: () => {

@@ -1502,3 +1502,29 @@ kbd {
     transform: translateY(110vh) rotate(720deg);
   }
 }
+
+.countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: clamp(5rem, 18vw, 9rem);
+  color: var(--yellow);
+  -webkit-text-stroke: 4px var(--ink);
+  text-shadow: 6px 6px 0 var(--pink);
+  animation: countPop 0.55s ease-out;
+  pointer-events: none;
+}
+@keyframes countPop {
+  from {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1);
+  }
+}
