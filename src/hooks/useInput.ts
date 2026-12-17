@@ -10,6 +10,11 @@ export function useInput() {
     const onKey = (e: KeyboardEvent) => {
       const st = useGame.getState();
       if (e.repeat) return;
+      if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey) {
+        st.updateSettings({ muted: !st.save.settings.muted });
+        st.showToast(st.save.settings.muted ? '🔊 Sonido activado' : '🔇 Sonido silenciado');
+        return;
+      }
       if (e.code === 'Escape' || e.code === 'KeyP') {
         if (st.screen === 'playing') st.pause();
         else if (st.screen === 'paused' && !st.modal) st.resume();
