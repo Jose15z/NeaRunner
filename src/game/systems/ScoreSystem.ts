@@ -50,6 +50,7 @@ export function emptyStats(): RunStats {
 export class ScoreSystem {
   baseMultiplier = 1;
   private scoreAcc = 0;
+  private coinScore = 0;
   private streakTimer = 0;
 
   reset(baseMultiplier: number) {
@@ -74,7 +75,6 @@ export class ScoreSystem {
     return up;
   }
 
-  private coinScore = 0;
   addCoins(n: number, multiplier: number) {
     this.coinScore += n * 5 * multiplier;
   }
