@@ -1,9 +1,12 @@
 import { num } from '../../utils/format';
 import { UPGRADE_MAX, upgradePrice, useGame } from '../core/GameState';
+import { CONFIG } from '../core/GameConfig';
 import { MOTO_SKINS } from '../data/characters';
 import { POWERUPS } from '../data/powerups';
 import { Button } from '../../components/Button';
 import type { TimedPower } from '../powerups/PowerUpManager';
+
+const secs = (p: TimedPower, lvl: number) => (CONFIG.powerDuration[p] + lvl * CONFIG.powerUpgradeStep).toFixed(1).replace('.', ',');
 
 const UPGRADABLE: TimedPower[] = ['metrocable', 'moto', 'tarjeta', 'tintico'];
 
@@ -29,6 +32,9 @@ export function Shop() {
               <div className="card-main">
                 <strong>{def.name}</strong>
                 <em>{def.description}</em>
+                <small className="duration">
+                  ⏱ {secs(p, lvl)} s{lvl < UPGRADE_MAX && <> → {secs(p, lvl + 1)} s</>}
+                </small>
                 <div className="levels">
                   {Array.from({ length: UPGRADE_MAX }, (_, i) => (
                     <span key={i} className={i < lvl ? 'on' : ''} />
