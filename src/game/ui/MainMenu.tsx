@@ -17,9 +17,15 @@ export function MainMenu() {
   return (
     <div className="menu" data-ui>
       <div className="menu-top">
-        <div className="pill">🪙 {num(save.coins)}</div>
-        <div className="pill">🏆 {num(save.bestScore)}</div>
-        <div className="pill">✖{save.multiplierLevel}</div>
+        <div className="pill" title="Monedas para gastar" aria-label={`${num(save.coins)} monedas`}>
+          🪙 {num(save.coins)}
+        </div>
+        <div className="pill" title="Récord de puntaje" aria-label={`Récord: ${num(save.bestScore)} puntos`}>
+          🏆 {num(save.bestScore)}
+        </div>
+        <div className="pill" title="Multiplicador permanente (suba completando misiones)" aria-label={`Multiplicador por ${save.multiplierLevel}`}>
+          ✖{save.multiplierLevel}
+        </div>
       </div>
 
       <div className="menu-title">
