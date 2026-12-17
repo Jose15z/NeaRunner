@@ -743,14 +743,17 @@ export function buildHumanoid(look: CharacterLook): Rig {
     [shoulderL, elbowL],
     [shoulderR, elbowR],
   ] as const) {
-    sh.add(part(organicLimb(0.062, 0.22, 'upperArm', look.jacket ? 0.45 : 1, look.jacket ? 0.04 : 0), look.jacket ? sleeve : skin, 1, 1, 1, 0, -0.15, 0));
+    // upper arm and forearm overlap at the elbow, and the forearm reaches the wrist
+    sh.add(part(organicLimb(0.062, 0.28, 'upperArm', look.jacket ? 0.45 : 1, look.jacket ? 0.04 : 0), look.jacket ? sleeve : skin, 1, 1, 1, 0, -0.16, 0));
     if (!look.jacket && !look.ruana) {
       // short t-shirt sleeve with a hem
       // short sleeve that hugs the arm and opens slightly at the hem, not a puffed ball
       sh.add(part(organicLimb(0.07, 0.13, 'plain', 0, 0.012, 0.95), sleeve, 1, 1, 1, 0, -0.07, 0));
       sh.add(part(GEO.cyl, cloth(shade(look.shirt, 0.82), 'cotton'), 0.071, 0.016, 0.068, 0, -0.16, 0));
     }
-    el.add(part(organicLimb(0.054, 0.18, 'foreArm', look.jacket ? 0.45 : 1, look.jacket ? 0.045 : 0), look.jacket ? sleeve : skin, 1, 1, 1, 0, -0.12, 0));
+    // elbow joint: hides the seam between upper arm and forearm when the arm bends
+    el.add(part(GEO.sphere, look.jacket ? sleeve : skin, 0.045, 0.048, 0.045, 0, 0.0, 0));
+    el.add(part(organicLimb(0.054, 0.24, 'foreArm', look.jacket ? 0.45 : 1, look.jacket ? 0.045 : 0), look.jacket ? sleeve : skin, 1, 1, 1, 0, -0.12, 0));
     if (look.jacket) el.add(part(GEO.cyl, cloth(shade(look.jacket, 0.7), 'synthetic'), 0.055, 0.05, 0.055, 0, -0.24, 0));
     // hand: padded palm, four slightly curled fingers of different lengths and a thumb
     // hand at real size (about as long as the face): a flatter palm, a wrist that blends into
@@ -832,15 +835,18 @@ export function buildHumanoid(look: CharacterLook): Rig {
     // under shorts or a skirt the thigh is bare skin, at a real leg's width
     const bareThigh = look.skirt || look.shorts;
     const thigh = bareThigh ? 0.074 : look.leggings ? 0.08 : 0.1;
-    hp.add(part(organicLimb(thigh, 0.3, 'thigh', bareThigh ? 1 : look.leggings ? 0.8 : 0.35, 0, 0.94), bareThigh ? skin : pants, 1, 1, 1, 0, -0.2, 0));
+    // thigh and shin both reach into the knee so the leg reads as one continuous piece
+    hp.add(part(organicLimb(thigh, 0.4, 'thigh', bareThigh ? 1 : look.leggings ? 0.8 : 0.35, 0, 0.94), bareThigh ? skin : pants, 1, 1, 1, 0, -0.23, 0));
     if (look.shorts) {
       // shorts leg ending just above the knee with a slim folded hem
       hp.add(part(organicLimb(0.1, 0.2, 'plain', 0, 0.015, 0.94), pants, 1, 1, 1, 0, -0.11, 0));
       hp.add(part(GEO.cyl, cloth(shade(look.pants, 0.8), 'cotton'), 0.083, 0.018, 0.079, 0, -0.21, 0));
     }
+    // a rounded kneecap bridges thigh and shin so bending never opens a gap
+    if (bareThigh) kn.add(part(GEO.sphere, skin, 0.054, 0.062, 0.056, 0, 0.0, -0.003));
     const shin = look.shorts || look.skirt ? 0.065 : look.leggings ? 0.07 : 0.092;
     const bare = look.shorts || look.skirt;
-    kn.add(part(organicLimb(shin, 0.26, 'shin', bare ? 1 : look.leggings ? 0.8 : 0.3, bare || look.leggings ? 0 : 0.035, 0.94), bare ? skin : pants, 1, 1, 1, 0, -0.18, 0));
+    kn.add(part(organicLimb(shin, 0.33, 'shin', bare ? 1 : look.leggings ? 0.8 : 0.3, bare || look.leggings ? 0 : 0.035, 0.94), bare ? skin : pants, 1, 1, 1, 0, -0.155, 0));
     if (!look.shorts && !look.skirt && !look.leggings) {
       // baggy jean hem stacked on the sneaker
       kn.add(part(GEO.cyl, pants, 0.1, 0.06, 0.1, 0, -0.34, 0));
