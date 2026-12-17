@@ -55,7 +55,7 @@ export function GameHUD() {
           </div>
         )}
         {hud.powers.map((p) => (
-          <div key={p.type} className="power" style={{ borderColor: POWERUPS[p.type].color }}>
+          <div key={p.type} className={`power ${p.ratio < 0.22 ? 'power-ending' : ''}`} style={{ borderColor: POWERUPS[p.type].color }}>
             <span>{POWERUPS[p.type].icon}</span>
             <div className="power-bar">
               <div style={{ width: `${Math.max(0, p.ratio) * 100}%`, background: POWERUPS[p.type].color }} />

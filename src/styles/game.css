@@ -1550,3 +1550,12 @@ kbd {
   opacity: 0.6;
   padding: 4px 6px;
 }
+
+.power-ending {
+  animation: powerBlink 0.35s steps(2, jump-none) infinite;
+}
+@keyframes powerBlink {
+  50% {
+    opacity: 0.35;
+  }
+}
