@@ -30,17 +30,21 @@ export function sculptedHead() {
     else z *= 0.95;
     // jaw narrows towards the chin; behind the jaw it tucks in towards the neck
     const low = smooth(0.05, -0.9, y);
-    x *= 1 - 0.2 * low;
+    x *= 1 - 0.27 * low;
     z *= 1 - low * (z > 0 ? 0.16 : 0.05);
     // temples pinch a little
     x *= 1 - 0.05 * gauss(y - 0.35, 0.2) * front;
     // face features (pushed along -z, weighted to the front of the head)
     let d = 0;
-    d += 0.06 * gauss(x, 0.22) * gauss(y + 0.8, 0.12); // chin
+    d += 0.06 * gauss(x, 0.2) * gauss(y + 0.8, 0.11); // chin
+    d -= 0.018 * gauss(x, 0.16) * gauss(y + 0.62, 0.04); // crease between lower lip and chin
+    d -= 0.012 * gauss(x, 0.04) * gauss(y + 0.29, 0.05); // philtrum groove
     for (const sx of [-1, 1]) {
       d += 0.045 * gauss(x - sx * 0.52, 0.14) * gauss(y + 0.08, 0.12); // cheekbones
       d -= 0.06 * gauss(x - sx * 0.35, 0.13) * gauss(y - 0.17, 0.1); // eye sockets
       d += 0.035 * gauss(x - sx * 0.1, 0.05) * gauss(y + 0.14, 0.04); // nostril wings
+      d -= 0.022 * gauss(x - sx * 0.5, 0.12) * gauss(y + 0.36, 0.13); // soft hollow under the cheekbone
+      d += 0.012 * gauss(x - sx * 0.2, 0.06) * gauss(y + 0.3, 0.12); // nasolabial fold
     }
     d += 0.035 * gauss(y - 0.33, 0.06) * smooth(0.7, 0.2, Math.abs(x)); // brow ridge
     // nose: a ridge from between the eyes that widens into a rounded tip
