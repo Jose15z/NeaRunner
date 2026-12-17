@@ -5,6 +5,8 @@ import { AudioManager } from '../audio/AudioManager';
 import { characterById } from '../data/characters';
 import { activeMissions } from '../systems/MissionSystem';
 
+const touch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+
 export function MainMenu() {
   const save = useGame((s) => s.save);
   const startGame = useGame((s) => s.startGame);
@@ -68,7 +70,11 @@ export function MainMenu() {
           </div>
         ))}
       </div>
-      <div className="menu-hint">Teclado: ← → cambiar carril/ruta · ↑ saltar · ↓ deslizarse · E pitazo · ESC pausa · Móvil: deslice</div>
+      <div className="menu-hint">
+        {touch
+          ? 'Deslice el dedo: ← → cambiar carril · ↑ saltar · ↓ deslizarse'
+          : 'Teclado: ← → cambiar carril/ruta · ↑ saltar · ↓ deslizarse · E pitazo · ESC pausa · M silencio'}
+      </div>
     </div>
   );
 }
