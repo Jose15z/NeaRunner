@@ -8,6 +8,8 @@ export function PauseMenu() {
   const goMenu = useGame((s) => s.goMenu);
   const openModal = useGame((s) => s.openModal);
   const hud = useGame((s) => s.hud);
+  const muted = useGame((s) => s.save.settings.muted);
+  const updateSettings = useGame((s) => s.updateSettings);
   return (
     <div className="overlay" data-ui>
       <div className="panel">
@@ -25,6 +27,7 @@ export function PauseMenu() {
           <Button onClick={restart}>Reiniciar</Button>
           <Button onClick={() => openModal('controls')}>Controles</Button>
           <Button onClick={() => openModal('settings')}>Ajustes</Button>
+          <Button onClick={() => updateSettings({ muted: !muted })}>{muted ? '🔊 Activar sonido' : '🔇 Silenciar'}</Button>
           <Button variant="ghost" onClick={goMenu}>
             Menú principal
           </Button>
