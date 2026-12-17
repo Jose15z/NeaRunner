@@ -43,7 +43,9 @@ export function Settings() {
           ))}
         </div>
       </div>
+      {document.fullscreenEnabled && (
       <button
+        type="button"
         data-ui
         className="btn btn-ghost fullscreen"
         onClick={() => {
@@ -53,6 +55,7 @@ export function Settings() {
       >
         ⛶ {full ? 'Salir de pantalla completa' : 'Pantalla completa'}
       </button>
+      )}
     </div>
   );
 }
