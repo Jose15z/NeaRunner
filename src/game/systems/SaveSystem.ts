@@ -68,6 +68,7 @@ export function defaultSave(): SaveData {
 interface StorageLike {
   getItem(k: string): string | null;
   setItem(k: string, v: string): void;
+  removeItem?(k: string): void;
 }
 
 function storage(): StorageLike | null {
@@ -129,6 +130,17 @@ export function writeSave(data: SaveData, store: StorageLike | null = storage())
     /* storage full / private mode: ignore */
   }
 }
+
+/** Wipes all progress (settings are kept by the caller if wanted). */
+export function clearSave(store: StorageLike | null = storage()) {
+  try {
+    store?.removeItem?.(KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+export const SAVE_KEY = KEY;
 
 export function detectDefaultQuality(): Quality {
   if (typeof navigator === 'undefined') return 'high';
