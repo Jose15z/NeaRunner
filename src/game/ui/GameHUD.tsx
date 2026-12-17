@@ -24,11 +24,15 @@ export function GameHUD() {
           <div className="hud-score">{num(hud.score)}</div>
           <div className="hud-row">
             <span className="hud-chip">📍 {num(hud.distance)} m</span>
-            <span className="hud-chip mult">✖{hud.multiplier}</span>
+            <span className="hud-chip mult" key={hud.multiplier}>
+              ✖{hud.multiplier}
+            </span>
           </div>
         </div>
         <div className="hud-right">
-          <span className="hud-chip coins">🪙 {hud.coins}</span>
+          <span className="hud-chip coins" key={hud.coins}>
+            🪙 {hud.coins}
+          </span>
           <button data-ui className="hud-pause" onClick={pause} aria-label="Pausa">
             ❚❚
           </button>
