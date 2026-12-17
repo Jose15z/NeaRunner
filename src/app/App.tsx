@@ -49,7 +49,11 @@ export function App() {
     const unlock = () => AudioManager.init();
     window.addEventListener('pointerdown', unlock, { once: true });
     window.addEventListener('keydown', unlock, { once: true });
-    return () => document.removeEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
   }, []);
 
   if (!webgl) return <WebGLError message="Su navegador no soporta WebGL. Pruebe con Chrome, Edge, Firefox o Safari actualizados." />;
