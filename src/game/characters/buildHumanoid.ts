@@ -829,11 +829,14 @@ export function buildHumanoid(look: CharacterLook): Rig {
     [hipR, kneeR],
   ] as const) {
     // baggy pants
-    const thigh = look.skirt ? 0.07 : look.leggings ? 0.08 : 0.1;
-    hp.add(part(organicLimb(thigh, 0.3, 'thigh', look.skirt ? 1 : look.leggings ? 0.8 : 0.35, 0, 0.94), look.skirt ? skin : pants, 1, 1, 1, 0, -0.2, 0));
+    // under shorts or a skirt the thigh is bare skin, at a real leg's width
+    const bareThigh = look.skirt || look.shorts;
+    const thigh = bareThigh ? 0.074 : look.leggings ? 0.08 : 0.1;
+    hp.add(part(organicLimb(thigh, 0.3, 'thigh', bareThigh ? 1 : look.leggings ? 0.8 : 0.35, 0, 0.94), bareThigh ? skin : pants, 1, 1, 1, 0, -0.2, 0));
     if (look.shorts) {
-      hp.add(part(organicLimb(0.112, 0.12, 'plain', 0, 0.015, 0.94), pants, 1, 1, 1, 0, -0.13, 0));
-      hp.add(part(GEO.cyl, cloth(shade(look.pants, 0.8), 'cotton'), 0.108, 0.03, 0.108, 0, -0.27, 0));
+      // shorts leg ending just above the knee with a slim folded hem
+      hp.add(part(organicLimb(0.1, 0.2, 'plain', 0, 0.015, 0.94), pants, 1, 1, 1, 0, -0.11, 0));
+      hp.add(part(GEO.cyl, cloth(shade(look.pants, 0.8), 'cotton'), 0.083, 0.018, 0.079, 0, -0.21, 0));
     }
     const shin = look.shorts || look.skirt ? 0.065 : look.leggings ? 0.07 : 0.092;
     const bare = look.shorts || look.skirt;
