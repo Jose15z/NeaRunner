@@ -98,6 +98,14 @@ export function ControlsHelp() {
             <td>Botón ❚❚</td>
             <td>Start</td>
           </tr>
+          <tr>
+            <td>Silenciar</td>
+            <td>
+              <kbd>M</kbd>
+            </td>
+            <td>Pausa → 🔇</td>
+            <td>—</td>
+          </tr>
         </tbody>
       </table>
       <ul className="tips">
