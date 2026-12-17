@@ -732,8 +732,9 @@ export function buildHumanoid(look: CharacterLook): Rig {
 
   // arms
   const sleeve = jacket ?? shirt;
-  const shoulderL = joint(torso, -0.27 * belly, 0.42, 0);
-  const shoulderR = joint(torso, 0.27 * belly, 0.42, 0);
+  // shoulders sit just inside the torso edge so the arm grows out of it instead of hanging beside it
+  const shoulderL = joint(torso, -0.248 * belly, 0.39, 0.005);
+  const shoulderR = joint(torso, 0.248 * belly, 0.39, 0.005);
   const elbowL = joint(shoulderL, 0, -0.3, 0);
   const elbowR = joint(shoulderR, 0, -0.3, 0);
   for (const [sh, el] of [
@@ -743,8 +744,9 @@ export function buildHumanoid(look: CharacterLook): Rig {
     sh.add(part(organicLimb(0.062, 0.22, 'upperArm', look.jacket ? 0.45 : 1, look.jacket ? 0.04 : 0), look.jacket ? sleeve : skin, 1, 1, 1, 0, -0.15, 0));
     if (!look.jacket && !look.ruana) {
       // short t-shirt sleeve with a hem
-      sh.add(part(organicLimb(0.078, 0.08, 'plain', 0, 0.015), sleeve, 1, 1, 1, 0, -0.08, 0));
-      sh.add(part(GEO.cyl, cloth(shade(look.shirt, 0.82), 'cotton'), 0.074, 0.025, 0.074, 0, -0.19, 0));
+      // short sleeve that hugs the arm and opens slightly at the hem, not a puffed ball
+      sh.add(part(organicLimb(0.07, 0.13, 'plain', 0, 0.012, 0.95), sleeve, 1, 1, 1, 0, -0.07, 0));
+      sh.add(part(GEO.cyl, cloth(shade(look.shirt, 0.82), 'cotton'), 0.071, 0.016, 0.068, 0, -0.16, 0));
     }
     el.add(part(organicLimb(0.054, 0.18, 'foreArm', look.jacket ? 0.45 : 1, look.jacket ? 0.045 : 0), look.jacket ? sleeve : skin, 1, 1, 1, 0, -0.12, 0));
     if (look.jacket) el.add(part(GEO.cyl, cloth(shade(look.jacket, 0.7), 'synthetic'), 0.055, 0.05, 0.055, 0, -0.24, 0));
