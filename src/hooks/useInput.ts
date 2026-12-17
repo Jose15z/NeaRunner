@@ -95,13 +95,23 @@ export function useInput() {
     const onVisibility = () => {
       if (document.hidden) useGame.getState().pause();
     };
+    // switching windows (Alt+Tab, a notification) pauses too, so nobody dies unattended
+    const onBlur = () => useGame.getState().pause();
+    // long-press on phones would open the copy/share menu in the middle of a run
+    const onContext = (e: Event) => {
+      if (useGame.getState().screen === 'playing') e.preventDefault();
+    };
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', down, { passive: true });
     window.addEventListener('pointermove', move, { passive: true });
     window.addEventListener('pointerup', up, { passive: true });
     window.addEventListener('pointercancel', up, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('contextmenu', onContext);
     return () => {
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('contextmenu', onContext);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', down);
       window.removeEventListener('pointermove', move);
