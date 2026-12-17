@@ -26,6 +26,10 @@ export function Settings() {
         <input type="range" min={0} max={1} step={0.05} value={settings.sfxVolume} onChange={(e) => update({ sfxVolume: +e.target.value })} />
       </label>
       <label className="row">
+        <span>Silenciar todo (tecla M)</span>
+        <input type="checkbox" checked={settings.muted} onChange={(e) => update({ muted: e.target.checked })} />
+      </label>
+      <label className="row">
         <span>Voces habladas (síntesis de voz)</span>
         <input type="checkbox" checked={settings.voices} onChange={(e) => update({ voices: e.target.checked })} />
       </label>
