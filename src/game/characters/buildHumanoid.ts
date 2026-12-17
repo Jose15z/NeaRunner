@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GEO, mat } from '../world/assets';
 import { fabricSet, patternTexture, type FabricKind } from '../world/textures';
 import type { CharacterLook } from '../data/characters';
@@ -598,18 +599,26 @@ export function buildHumanoid(look: CharacterLook): Rig {
       }
       break;
     case 'curly': {
-      hair.add(part(GEO.sphere, hairM, headS * 1.04, headS * 0.62, headS * 1.02, 0, headS * 0.48, 0.01));
+      // tight coils: a dense shell of small curls instead of a few big balls
+      hair.add(part(GEO.sphere, hairM, headS * 1.03, headS * 0.62, headS * 1.01, 0, headS * 0.48, 0.01));
       let seed = 31;
       const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-      for (let i = 0; i < 34; i++) {
+      const curls: THREE.BufferGeometry[] = [];
+      const m4 = new THREE.Matrix4();
+      for (let i = 0; i < 110; i++) {
         const a = rnd() * Math.PI * 2;
-        const up = 0.15 + rnd() * 0.85;
+        const up = 0.12 + rnd() * 0.88;
         const r = Math.sqrt(1 - up * up);
         const cz = Math.sin(a) * r;
-        if (cz < -0.55 && up < 0.55) continue; // keep the forehead clear
-        const k = headS * (0.17 + rnd() * 0.07);
-        hair.add(part(GEO.sphereLow, hairM, k, k, k, Math.cos(a) * r * headS * 1.02, headS * (0.35 + up * 0.72), cz * headS * 1.02));
+        if (cz < -0.5 && up < 0.6) continue; // keep the forehead clear
+        const k = headS * (0.075 + rnd() * 0.05);
+        m4.compose(new THREE.Vector3(Math.cos(a) * r * headS * 1.06, headS * (0.36 + up * 0.68), cz * headS * 1.06), new THREE.Quaternion(), new THREE.Vector3(k, k, k));
+        curls.push(GEO.sphereLow.clone().applyMatrix4(m4));
       }
+      // one mesh for all the curls keeps it to a single draw call
+      const merged = mergeGeometries(curls);
+      curls.forEach((c) => c.dispose());
+      if (merged) hair.add(part(merged, hairM, 1, 1, 1));
       break;
     }
     case 'bun':
