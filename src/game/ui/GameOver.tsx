@@ -1,4 +1,4 @@
-import { num } from '../../utils/format';
+import { clock, num } from '../../utils/format';
 import { useGame } from '../core/GameState';
 import { Button } from '../../components/Button';
 
@@ -48,6 +48,18 @@ export function GameOver() {
           <div>
             <small>Desvíos</small>
             <strong>{s.turns}</strong>
+          </div>
+          <div>
+            <small>Tiempo</small>
+            <strong>{clock(s.time)}</strong>
+          </div>
+          <div>
+            <small>Saltos</small>
+            <strong>{num(s.jumps)}</strong>
+          </div>
+          <div>
+            <small>Zonas</small>
+            <strong>{s.zonesVisited}/6</strong>
           </div>
         </div>
         {result.missions.completed.length > 0 && (
