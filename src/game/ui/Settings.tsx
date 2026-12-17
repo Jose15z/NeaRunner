@@ -44,17 +44,17 @@ export function Settings() {
         </div>
       </div>
       {document.fullscreenEnabled && (
-      <button
-        type="button"
-        data-ui
-        className="btn btn-ghost fullscreen"
-        onClick={() => {
-          if (document.fullscreenElement) document.exitFullscreen();
-          else document.documentElement.requestFullscreen?.().catch(() => undefined);
-        }}
-      >
-        ⛶ {full ? 'Salir de pantalla completa' : 'Pantalla completa'}
-      </button>
+        <button
+          type="button"
+          data-ui
+          className="btn btn-ghost fullscreen"
+          onClick={() => {
+            if (document.fullscreenElement) document.exitFullscreen();
+            else document.documentElement.requestFullscreen?.().catch(() => undefined);
+          }}
+        >
+          ⛶ {full ? 'Salir de pantalla completa' : 'Pantalla completa'}
+        </button>
       )}
     </div>
   );
