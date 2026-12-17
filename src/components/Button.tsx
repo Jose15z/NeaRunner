@@ -13,6 +13,7 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; icon?: ReactNode }) {
   return (
     <button
+      type="button"
       data-ui
       className={`btn btn-${variant} ${className}`}
       onClick={(e) => {
