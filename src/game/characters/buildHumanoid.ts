@@ -141,6 +141,9 @@ const LID_LOWER = new THREE.SphereGeometry(1, 28, 10, 0, Math.PI * 2, Math.PI - 
 /** Thin dark band along the edge of the upper lid (lashes, read at a distance). */
 const LASH = new THREE.SphereGeometry(1, 28, 2, 0, Math.PI * 2, 1.08, 0.12);
 
+/** Headphone band: the upper half of a thin ring, from one ear over the head to the other. */
+const HEADBAND_ARC = new THREE.TorusGeometry(1, 0.05, 8, 40, Math.PI);
+
 /** One link of a gold curb chain (unit torus, scaled per link). */
 const LINK = new THREE.TorusGeometry(1, 0.32, 6, 12);
 
@@ -411,12 +414,20 @@ export function buildHumanoid(look: CharacterLook): Rig {
   }
   if (look.scarf) {
     const sc = cloth(look.scarf, 'cotton');
+    // knitted scarf wrapped snugly once around the neck, both ends hanging down the chest
     const ring = new THREE.Mesh(GEO.torus, sc);
-    ring.scale.set(0.15, 0.15, 0.28);
+    ring.scale.set(0.098, 0.088, 0.2);
     ring.rotation.x = Math.PI / 2;
-    ring.position.set(0, 0.48, 0);
+    ring.position.set(0, 0.5, -0.004);
     torso.add(ring);
-    torso.add(part(GEO.rbox, sc, 0.08, 0.3, 0.03, 0.06, 0.32, -0.17 * belly));
+    for (const [x, len, tilt] of [
+      [0.045, 0.24, 0.08],
+      [0.085, 0.19, -0.05],
+    ] as const) {
+      const end = part(GEO.rbox, sc, 0.06, len, 0.022, x, 0.47 - len / 2, -0.158 * belly);
+      end.rotation.set(-0.2, 0, tilt);
+      torso.add(end);
+    }
   }
   // ── per-character signature pieces
   if (look.print) {
@@ -701,11 +712,15 @@ export function buildHumanoid(look: CharacterLook): Rig {
   }
   if (look.headphones) {
     const hp = mat(look.headphones, { rough: 0.3 });
-    const band = new THREE.Mesh(GEO.torus, hp);
-    band.scale.set(headS * 1.05, headS * 1.05, headS * 0.6);
-    band.position.set(0, headS * 0.1, 0);
+    // slim headband arching over the top from ear to ear, padded ear cups
+    const band = new THREE.Mesh(HEADBAND_ARC, hp);
+    band.scale.set(headS * 1.12, headS * 1.12, headS * 1.12);
+    band.position.set(0, headS * 0.08, headS * 0.05);
     head.add(band);
-    for (const sx of [-1, 1]) head.add(part(GEO.cyl, hp, headS * 0.32, headS * 0.2, headS * 0.32, sx * headS * 1.02, 0, 0).rotateZ(Math.PI / 2));
+    for (const sx of [-1, 1]) {
+      head.add(part(GEO.cyl, hp, headS * 0.3, headS * 0.14, headS * 0.34, sx * headS * 1.04, 0, headS * 0.03).rotateZ(Math.PI / 2));
+      head.add(part(GEO.cyl, mat('#1f2937', { rough: 0.9 }), headS * 0.26, headS * 0.06, headS * 0.3, sx * headS * 0.97, 0, headS * 0.03).rotateZ(Math.PI / 2));
+    }
   }
   if (look.glasses) {
     const gm = mat(look.glasses, { rough: 0.1, metal: 0.4 });
