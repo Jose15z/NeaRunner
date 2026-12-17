@@ -15,9 +15,9 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
 
   return (
     <div className="modal-backdrop" data-ui onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-label={title}>
+      <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <header className="modal-head">
-          <h2>{title}</h2>
+          <h2 id="modal-title">{title}</h2>
           <Button variant="ghost" onClick={onClose} aria-label="Cerrar">
             ✕
           </Button>
