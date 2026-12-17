@@ -41,6 +41,14 @@ export function ControlsHelp() {
   return (
     <div className="controls-help">
       <table>
+        <thead>
+          <tr>
+            <th>Acción</th>
+            <th>Teclado</th>
+            <th>Celular</th>
+            <th>Control</th>
+          </tr>
+        </thead>
         <tbody>
           <tr>
             <td>Cambiar carril</td>
@@ -48,6 +56,7 @@ export function ControlsHelp() {
               <kbd>A</kbd>/<kbd>←</kbd> · <kbd>D</kbd>/<kbd>→</kbd>
             </td>
             <td>Deslizar ← →</td>
+            <td>Cruceta / palanca ← →</td>
           </tr>
           <tr>
             <td>Escoger ruta (cruces)</td>
@@ -55,6 +64,7 @@ export function ControlsHelp() {
               <kbd>←</kbd> <kbd>→</kbd> durante «¡ESCOJA RUTA!»
             </td>
             <td>Deslizar ← →</td>
+            <td>Cruceta / palanca ← →</td>
           </tr>
           <tr>
             <td>Saltar</td>
@@ -62,6 +72,7 @@ export function ControlsHelp() {
               <kbd>W</kbd>/<kbd>↑</kbd>/<kbd>Espacio</kbd>
             </td>
             <td>Deslizar ↑</td>
+            <td>Ⓐ / cruceta ↑</td>
           </tr>
           <tr>
             <td>Deslizarse (en el aire: caída rápida)</td>
@@ -69,6 +80,7 @@ export function ControlsHelp() {
               <kbd>S</kbd>/<kbd>↓</kbd>
             </td>
             <td>Deslizar ↓</td>
+            <td>Ⓑ / cruceta ↓</td>
           </tr>
           <tr>
             <td>Pitazo de buseta</td>
@@ -76,6 +88,7 @@ export function ControlsHelp() {
               <kbd>E</kbd>
             </td>
             <td>Botón 📯</td>
+            <td>Ⓧ</td>
           </tr>
           <tr>
             <td>Pausa</td>
@@ -83,6 +96,7 @@ export function ControlsHelp() {
               <kbd>ESC</kbd>
             </td>
             <td>Botón ❚❚</td>
+            <td>Start</td>
           </tr>
         </tbody>
       </table>
