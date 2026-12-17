@@ -86,7 +86,8 @@ export function loadSave(store: StorageLike | null = storage()): SaveData {
     const raw = store.getItem(KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<SaveData>;
-    return {
+    if (!parsed || typeof parsed !== 'object') return base;
+    return sanitize({
       ...base,
       ...parsed,
       settings: { ...base.settings, ...(parsed.settings ?? {}) },
@@ -97,10 +98,24 @@ export function loadSave(store: StorageLike | null = storage()): SaveData {
       unlockedOutfits: Array.from(new Set(parsed.unlockedOutfits ?? [])),
       selectedOutfits: { ...(parsed.selectedOutfits ?? {}) },
       version: 1,
-    };
+    });
   } catch {
     return base;
   }
+}
+
+const count = (v: unknown, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : fallback);
+
+/** Repairs values a hand-edited or half-written save could carry (NaN, negatives, wrong types). */
+export function sanitize(s: SaveData): SaveData {
+  s.bestScore = count(s.bestScore);
+  s.bestDistance = count(s.bestDistance);
+  s.coins = count(s.coins);
+  s.totalCoins = Math.max(count(s.totalCoins), s.coins);
+  s.runs = count(s.runs);
+  s.missionCursor = count(s.missionCursor);
+  s.multiplierLevel = Math.max(1, count(s.multiplierLevel, 1));
+  return s;
 }
 
 export function writeSave(data: SaveData, store: StorageLike | null = storage()) {
