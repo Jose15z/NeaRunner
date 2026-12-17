@@ -1578,3 +1578,23 @@ kbd {
   background: radial-gradient(ellipse at center, transparent 50%, rgba(255, 30, 70, 0.42) 100%);
   transition: opacity 0.25s linear;
 }
+
+.preview3d-label em {
+  display: block;
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 700;
+  color: #6a2bd9;
+}
+.preview3d-lock {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  background: var(--ink);
+  color: var(--yellow);
+  padding: 3px 8px;
+  border-radius: 999px;
+  pointer-events: none;
+}

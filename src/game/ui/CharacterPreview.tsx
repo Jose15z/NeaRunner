@@ -39,7 +39,7 @@ function Figure({ look }: { look: CharacterLook }) {
  * Small 3D viewer for the characters screen: drag to turn the character, pinch or scroll
  * to zoom; it slowly spins on its own until touched.
  */
-export function CharacterPreview({ look, title, subtitle }: { look: CharacterLook; title: string; subtitle?: string }) {
+export function CharacterPreview({ look, title, subtitle, perk, locked }: { look: CharacterLook; title: string; subtitle?: string; perk?: string; locked?: boolean }) {
   return (
     <div className="preview3d">
       <Canvas
@@ -72,8 +72,10 @@ export function CharacterPreview({ look, title, subtitle }: { look: CharacterLoo
       <div className="preview3d-label">
         <strong>{title}</strong>
         {subtitle && <span>{subtitle}</span>}
+        {perk && <em>⭐ {perk}</em>}
       </div>
       <div className="preview3d-hint">Arrastre para girar</div>
+      {locked && <div className="preview3d-lock">🔒 Sin comprar</div>}
     </div>
   );
 }

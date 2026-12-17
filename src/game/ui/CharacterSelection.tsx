@@ -39,6 +39,8 @@ export function CharacterSelection() {
         look={lookFor(shown, preview.outfit)}
         title={shown.name}
         subtitle={`${shownOutfit?.name ?? 'Pinta original'}${shownOwned ? '' : ' · vista previa'}`}
+        perk={shown.perk}
+        locked={!shownOwned}
       />
       {CHARACTERS.map((c) => {
         const owned = save.unlockedCharacters.includes(c.id);
