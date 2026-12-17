@@ -101,7 +101,7 @@ export function GameHUD() {
       )}
 
       {toast && (
-        <div className="toast" key={toast}>
+        <div className="toast" key={toast} role="status" aria-live="polite">
           {toast}
         </div>
       )}
