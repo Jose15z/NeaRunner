@@ -8,6 +8,8 @@ export interface Settings {
   voices: boolean;
   quality: Quality;
   shake: boolean;
+  /** short phone vibrations on hits and power-ups */
+  haptics: boolean;
 }
 
 export interface SaveData {
@@ -61,6 +63,7 @@ export function defaultSave(): SaveData {
       voices: true,
       quality: 'high',
       shake: true,
+      haptics: true,
     },
   };
 }
