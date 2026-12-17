@@ -1598,3 +1598,10 @@ kbd {
   border-radius: 999px;
   pointer-events: none;
 }
+
+.preview3d-loading {
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  opacity: 0.6;
+}

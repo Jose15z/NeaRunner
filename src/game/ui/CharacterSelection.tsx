@@ -1,12 +1,21 @@
 import { num } from '../../utils/format';
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { useGame } from '../core/GameState';
-import { CharacterPreview } from './CharacterPreview';
 import { CHARACTERS, lookFor, type CharacterLook } from '../data/characters';
 import { Button } from '../../components/Button';
 
+// the 3D viewer pulls in Three.js; load it only when this screen opens
+const CharacterPreview = lazy(() => import('./CharacterPreview').then((m) => ({ default: m.CharacterPreview })));
+
 function Swatches({ look }: { look: CharacterLook }) {
-  const cols = [look.skin, look.ruana ?? look.jacket ?? look.shirt, look.patternColor ?? look.skirt ?? look.pants, look.pants, look.shoes, look.cap ?? look.helmet ?? look.headband ?? look.hair];
+  const cols = [
+    look.skin,
+    look.ruana ?? look.jacket ?? look.shirt,
+    look.patternColor ?? look.skirt ?? look.pants,
+    look.pants,
+    look.shoes,
+    look.cap ?? look.helmet ?? look.headband ?? look.hair,
+  ];
   return (
     <div className="swatches">
       {cols.map((col, i) => (
@@ -35,13 +44,15 @@ export function CharacterSelection() {
   const shownOwned = save.unlockedCharacters.includes(shown.id) && (!shownOutfit || save.unlockedOutfits.includes(`${shown.id}:${shownOutfit.id}`));
   return (
     <div className="card-list">
-      <CharacterPreview
-        look={lookFor(shown, preview.outfit)}
-        title={shown.name}
-        subtitle={`${shownOutfit?.name ?? 'Pinta original'}${shownOwned ? '' : ' · vista previa'}`}
-        perk={shown.perk}
-        locked={!shownOwned}
-      />
+      <Suspense fallback={<div className="preview3d preview3d-loading">Cargando visor…</div>}>
+        <CharacterPreview
+          look={lookFor(shown, preview.outfit)}
+          title={shown.name}
+          subtitle={`${shownOutfit?.name ?? 'Pinta original'}${shownOwned ? '' : ' · vista previa'}`}
+          perk={shown.perk}
+          locked={!shownOwned}
+        />
+      </Suspense>
       {CHARACTERS.map((c) => {
         const owned = save.unlockedCharacters.includes(c.id);
         const selected = save.selectedCharacter === c.id;
@@ -56,7 +67,13 @@ export function CharacterSelection() {
                 {c.perk && <small>⭐ {c.perk}</small>}
               </div>
               <div className="card-act">
-                <button type="button" className="peek" onClick={() => setPreview({ id: c.id, outfit: worn })} aria-label={`Ver a ${c.name}`} disabled={preview.id === c.id && preview.outfit === worn}>
+                <button
+                  type="button"
+                  className="peek"
+                  onClick={() => setPreview({ id: c.id, outfit: worn })}
+                  aria-label={`Ver a ${c.name}`}
+                  disabled={preview.id === c.id && preview.outfit === worn}
+                >
                   👁<span className="peek-text"> Ver</span>
                 </button>
                 {owned ? (
@@ -111,11 +128,24 @@ export function CharacterSelection() {
                               : o.name
                         }
                       >
-                        <span className="outfit-dot" style={{ background: `linear-gradient(135deg, ${look.ruana ?? look.jacket ?? look.shirt} 55%, ${look.patternColor ?? look.pants} 55%)` }} />
+                        <span
+                          className="outfit-dot"
+                          style={{
+                            background: `linear-gradient(135deg, ${look.ruana ?? look.jacket ?? look.shirt} 55%, ${look.patternColor ?? look.pants} 55%)`,
+                          }}
+                        />
                         <span className="outfit-name">{o.name}</span>
-                        <span className="outfit-price">{!owned ? (o.price ? `🪙 ${num(o.price)}` : '—') : on ? 'Puesta' : have ? 'Poner' : `🪙 ${num(o.price)}`}</span>
+                        <span className="outfit-price">
+                          {!owned ? (o.price ? `🪙 ${num(o.price)}` : '—') : on ? 'Puesta' : have ? 'Poner' : `🪙 ${num(o.price)}`}
+                        </span>
                       </button>
-                      <button type="button" className="peek peek-mini" onClick={() => setPreview({ id: c.id, outfit: o.id })} aria-label={`Ver ${o.name} de ${c.name}`} disabled={peeking}>
+                      <button
+                        type="button"
+                        className="peek peek-mini"
+                        onClick={() => setPreview({ id: c.id, outfit: o.id })}
+                        aria-label={`Ver ${o.name} de ${c.name}`}
+                        disabled={peeking}
+                      >
                         👁
                       </button>
                     </div>
