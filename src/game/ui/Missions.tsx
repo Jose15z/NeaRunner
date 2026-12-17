@@ -18,7 +18,7 @@ function MissionList({ save }: { save: SaveData }) {
           <span key={m.def.id} className={m.done ? 'on' : ''} />
         ))}
         <strong>
-          {done}/3 → ×{save.multiplierLevel + 1}
+          {done}/3 → ×{Math.min(30, save.multiplierLevel + 1)}
         </strong>
       </div>
       <p>
