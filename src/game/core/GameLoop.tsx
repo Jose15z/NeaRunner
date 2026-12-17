@@ -16,6 +16,7 @@ import { buzz } from '../../utils/haptics';
 export function GameLoop() {
   const hudTimer = useRef(0);
   const announced = useRef(new Set<string>());
+  const recordAnnounced = useRef(false);
 
   useEffect(() => {
     return engine.bus.on((ev) => {
@@ -23,6 +24,7 @@ export function GameLoop() {
       switch (ev.type) {
         case 'start':
           announced.current.clear();
+          recordAnnounced.current = false;
           AudioManager.setZone('centro');
           break;
         case 'coin':
@@ -142,6 +144,13 @@ export function GameLoop() {
         pitos: engine.powers.pitos,
         speed: engine.speed,
       });
+      // passing the personal best mid-run deserves a shout
+      const best = ui.save.bestScore;
+      if (!recordAnnounced.current && best > 0 && s.score > best) {
+        recordAnnounced.current = true;
+        AudioManager.play('streak');
+        ui.showToast('🏆 ¡Superó su récord! Siga, siga…');
+      }
       // mission completion toast during the run
       for (const m of activeMissions(ui.save)) {
         if (m.done || announced.current.has(m.def.id)) continue;
