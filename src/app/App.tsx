@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { useGame } from '../game/core/GameState';
 import { useInput } from '../hooks/useInput';
+import { useGamepad } from '../hooks/useGamepad';
 import { AudioManager } from '../game/audio/AudioManager';
 import { MainMenu } from '../game/ui/MainMenu';
 import { GameHUD } from '../game/ui/GameHUD';
@@ -27,6 +28,7 @@ function hasWebGL() {
 
 export function App() {
   useInput();
+  useGamepad();
   const screen = useGame((s) => s.screen);
   const modal = useGame((s) => s.modal);
   const openModal = useGame((s) => s.openModal);
