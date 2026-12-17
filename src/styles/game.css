@@ -1611,3 +1611,13 @@ kbd {
   max-width: 34ch;
   text-align: center;
 }
+
+.rotate-close {
+  margin-left: 8px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 2px 6px;
+}

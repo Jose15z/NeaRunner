@@ -36,6 +36,7 @@ export function App() {
   const webglError = useGame((s) => s.webglError);
   const toast = useGame((s) => s.toast);
   const [webgl] = useState(hasWebGL);
+  const [hideRotate, setHideRotate] = useState(false);
 
   useEffect(() => {
     const m = settings.muted ? 0 : 1;
@@ -104,9 +105,14 @@ export function App() {
           {toast}
         </div>
       )}
-      <div className="rotate-hint" data-ui>
-        📱↻ Gire el celular para jugar más cómodo
-      </div>
+      {!hideRotate && (
+        <div className="rotate-hint" data-ui>
+          📱↻ Gire el celular para jugar más cómodo
+          <button type="button" className="rotate-close" aria-label="Ocultar aviso" onClick={() => setHideRotate(true)}>
+            ✕
+          </button>
+        </div>
+      )}
       {settings.showFps && <FpsMeter />}
       {webglError && <WebGLError message={webglError} />}
     </div>
