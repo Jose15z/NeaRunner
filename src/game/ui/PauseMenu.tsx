@@ -1,16 +1,23 @@
 import { useGame } from '../core/GameState';
 import { Button } from '../../components/Button';
+import { meters, num } from '../../utils/format';
 
 export function PauseMenu() {
   const resume = useGame((s) => s.resume);
   const restart = useGame((s) => s.restart);
   const goMenu = useGame((s) => s.goMenu);
   const openModal = useGame((s) => s.openModal);
+  const hud = useGame((s) => s.hud);
   return (
     <div className="overlay" data-ui>
       <div className="panel">
         <h1 className="panel-title">PAUSA</h1>
         <p className="panel-sub">La Cobradora también se tomó un tintico…</p>
+        <div className="pause-stats">
+          <span>⭐ {num(hud.score)}</span>
+          <span>📍 {meters(hud.distance)}</span>
+          <span>🪙 {num(hud.coins)}</span>
+        </div>
         <div className="panel-actions">
           <Button variant="primary" onClick={resume}>
             Continuar

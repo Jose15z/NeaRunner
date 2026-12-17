@@ -1528,3 +1528,17 @@ kbd {
     transform: scale(1);
   }
 }
+
+.pause-stats {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pause-stats span {
+  background: rgba(21, 16, 31, 0.08);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
