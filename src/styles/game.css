@@ -1657,3 +1657,8 @@ kbd {
   font-weight: 900;
   letter-spacing: 0.04em;
 }
+@media (max-width: 760px), (max-height: 520px) {
+  .ability-chip {
+    bottom: 150px;
+  }
+}
