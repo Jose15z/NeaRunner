@@ -46,6 +46,14 @@ export interface SaveData {
 
 const KEY = 'nea-runner-save-v1';
 
+function prefersReducedMotion() {
+  try {
+    return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
 export function defaultSave(): SaveData {
   return {
     version: 1,
@@ -72,7 +80,7 @@ export function defaultSave(): SaveData {
       sfxVolume: 0.8,
       voices: true,
       quality: 'high',
-      shake: true,
+      shake: !prefersReducedMotion(),
       haptics: true,
       muted: false,
       showFps: false,
