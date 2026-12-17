@@ -1369,3 +1369,24 @@ kbd {
   border-radius: 6px;
   pointer-events: none;
 }
+
+.danger-zone {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 2px dashed rgba(21, 16, 31, 0.25);
+}
+.danger-zone p {
+  margin: 0 0 8px;
+  font-weight: 700;
+  color: #b0124f;
+}
+.danger-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.reset-btn {
+  color: #b0124f !important;
+  border-color: rgba(176, 18, 79, 0.5) !important;
+  width: 100%;
+}

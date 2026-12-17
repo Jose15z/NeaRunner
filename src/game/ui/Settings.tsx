@@ -5,6 +5,9 @@ import type { Quality } from '../systems/SaveSystem';
 export function Settings() {
   const settings = useGame((s) => s.save.settings);
   const update = useGame((s) => s.updateSettings);
+  const resetProgress = useGame((s) => s.resetProgress);
+  const showToast = useGame((s) => s.showToast);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [full, setFull] = useState(() => typeof document !== 'undefined' && !!document.fullscreenElement);
   useEffect(() => {
     const on = () => setFull(!!document.fullscreenElement);
@@ -70,6 +73,34 @@ export function Settings() {
           ⛶ {full ? 'Salir de pantalla completa' : 'Pantalla completa'}
         </button>
       )}
+      <div className="danger-zone">
+        {confirmReset ? (
+          <>
+            <p>¿Seguro? Se pierden monedas, personajes, récords y misiones. No se puede deshacer.</p>
+            <div className="danger-actions">
+              <button
+                type="button"
+                data-ui
+                className="btn btn-danger"
+                onClick={() => {
+                  resetProgress();
+                  setConfirmReset(false);
+                  showToast('Progreso borrado. ¡A empezar de cero!');
+                }}
+              >
+                Sí, borrar todo
+              </button>
+              <button type="button" data-ui className="btn btn-secondary" onClick={() => setConfirmReset(false)}>
+                Cancelar
+              </button>
+            </div>
+          </>
+        ) : (
+          <button type="button" data-ui className="btn btn-ghost reset-btn" onClick={() => setConfirmReset(true)}>
+            🗑 Borrar progreso
+          </button>
+        )}
+      </div>
     </div>
   );
 }
