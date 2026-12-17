@@ -7,6 +7,7 @@ import { POWERUPS } from '../data/powerups';
 import { talk } from './talk';
 import type { TimedPower } from '../powerups/PowerUpManager';
 import { activeMissions, liveProgress } from '../systems/MissionSystem';
+import { buzz } from '../../utils/haptics';
 
 /**
  * Drives the simulation from the render loop (priority -1, before every visual), and
@@ -45,6 +46,7 @@ export function GameLoop() {
             ui.showToast(engine.onMoto ? '¡La DT aguantó el golpe!' : '¡Ñam! La empanada lo salvó');
           } else {
             AudioManager.play('hit');
+            buzz(ev.kind === 'wall' || ev.kind === 'hole' ? [60, 40, 90] : 70);
             if (ev.kind === 'wall') ui.showToast('¡Se estrelló! Había que voltear');
             else if (ev.kind === 'hole') ui.showToast('¡Se fue al hueco!');
           }
@@ -100,6 +102,7 @@ export function GameLoop() {
           ui.showToast(`¡Racha! Multiplicador +${ev.level}`);
           break;
         case 'caught':
+          buzz([120, 60, 220]);
           AudioManager.motoEngine(false);
           AudioManager.play('caught');
           break;
