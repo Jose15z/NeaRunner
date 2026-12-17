@@ -1,3 +1,4 @@
+import { num } from '../../utils/format';
 import { engine, useGame } from '../core/GameState';
 import { POWERUPS } from '../data/powerups';
 import { ZONES } from '../data/levels';
@@ -19,9 +20,9 @@ export function GameHUD() {
     <div className="hud">
       <div className="hud-top">
         <div className="hud-left">
-          <div className="hud-score">{hud.score.toLocaleString('es-CO')}</div>
+          <div className="hud-score">{num(hud.score)}</div>
           <div className="hud-row">
-            <span className="hud-chip">📍 {Math.floor(hud.distance).toLocaleString('es-CO')} m</span>
+            <span className="hud-chip">📍 {num(hud.distance)} m</span>
             <span className="hud-chip mult">✖{hud.multiplier}</span>
           </div>
         </div>
