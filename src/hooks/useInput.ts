@@ -20,6 +20,11 @@ export function useInput() {
         else if (st.screen === 'paused' && !st.modal) st.resume();
         return;
       }
+      if (st.screen === 'paused' && !st.modal && e.code === 'Enter') {
+        e.preventDefault();
+        st.resume();
+        return;
+      }
       if (st.screen !== 'playing') {
         if ((e.code === 'Enter' || e.code === 'Space') && (st.screen === 'menu' || st.screen === 'gameover') && !st.modal) {
           e.preventDefault();
