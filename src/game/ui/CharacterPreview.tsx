@@ -52,7 +52,7 @@ export function CharacterPreview({ look, title, subtitle, perk, locked }: { look
       <Canvas
         dpr={quality === 'low' ? 1 : quality === 'medium' ? [1, 1.5] : [1, 1.75]}
         shadows={quality !== 'low'}
-        camera={{ position: [0, 1.15, 4.6], fov: 30 }}
+        camera={{ position: [0, 1.05, 4.1], fov: 30 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -68,7 +68,7 @@ export function CharacterPreview({ look, title, subtitle, perk, locked }: { look
         <OrbitControls
           ref={controls}
           enablePan={false}
-          target={[0, 0.92, 0]}
+          target={[0, 0.88, 0]}
           minDistance={1.4}
           maxDistance={5.5}
           minPolarAngle={0.6}
