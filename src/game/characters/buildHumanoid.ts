@@ -23,6 +23,8 @@ export interface Rig {
   hair?: THREE.Group;
   bag?: THREE.Group;
   mouth: THREE.Mesh;
+  /** follows the mouth opening (moves down) */
+  lowerLip?: THREE.Group;
   browL: THREE.Mesh;
   browR: THREE.Mesh;
 }
@@ -534,10 +536,20 @@ export function buildHumanoid(look: CharacterLook): Rig {
       }
     }
   }
-  const browL = part(SHAPES.browL, hairM, headS * 0.34, headS * 0.07, headS * 0.06, -headS * 0.36, headS * 0.42, -headS * 0.9);
-  const browR = part(SHAPES.browR, hairM, headS * 0.34, headS * 0.07, headS * 0.06, headS * 0.36, headS * 0.42, -headS * 0.9);
+  const browL = part(SHAPES.browL, hairM, headS * 0.3, headS * 0.05, headS * 0.05, -headS * 0.33, headS * 0.35, -headS * 0.855);
+  const browR = part(SHAPES.browR, hairM, headS * 0.3, headS * 0.05, headS * 0.05, headS * 0.33, headS * 0.35, -headS * 0.855);
   head.add(browL, browR);
-  const mouth = part(GEO.sphereLow, mat(look.lips ?? '#6b2a1f', { rough: 0.5 }), headS * 0.24, headS * 0.06, headS * 0.05, 0, -headS * 0.42, -headS * 0.9);
+  // lips: a thinner upper lip and a fuller lower one in a natural tone taken from the skin
+  // (or the character's lipstick); the dark mouth sits behind them and the lower lip drops
+  // when the mouth opens
+  const lipTone = look.lips ?? '#' + new THREE.Color(look.skin).lerp(new THREE.Color('#9b3b3b'), 0.4).multiplyScalar(0.82).getHexString();
+  const lipM = cloth(lipTone, 'skin');
+  head.add(part(GEO.sphere, lipM, headS * 0.17, headS * 0.034, headS * 0.042, 0, -headS * 0.405, -headS * 0.862));
+  const lowerLip = joint(head, 0, -headS * 0.468, -headS * 0.855);
+  lowerLip.add(part(GEO.sphere, lipM, headS * 0.155, headS * 0.044, headS * 0.048, 0, 0, 0));
+  lowerLip.userData.baseY = lowerLip.position.y;
+  lowerLip.userData.drop = headS * 0.09;
+  const mouth = part(GEO.sphereLow, mat('#3b1210', { rough: 0.9 }), headS * 0.15, headS * 0.03, headS * 0.03, 0, -headS * 0.44, -headS * 0.835);
   mouth.userData.baseY = mouth.scale.y;
   head.add(mouth);
   if (look.mustache) head.add(part(GEO.rbox, hairM, headS * 0.55, headS * 0.1, headS * 0.08, 0, -headS * 0.28, -headS * 0.94));
@@ -820,5 +832,5 @@ export function buildHumanoid(look: CharacterLook): Rig {
     if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
   });
 
-  return { root, body, hips, torso, neck, head, shoulderL, shoulderR, elbowL, elbowR, hipL, hipR, kneeL, kneeR, hair, bag, mouth, browL, browR };
+  return { root, body, hips, torso, neck, head, shoulderL, shoulderR, elbowL, elbowR, hipL, hipR, kneeL, kneeR, hair, bag, mouth, lowerLip, browL, browR };
 }
