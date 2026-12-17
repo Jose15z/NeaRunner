@@ -14,8 +14,9 @@ import { PostFX } from '../game/effects/PostFX';
 export function GameCanvas() {
   const quality = useGame((s) => s.save.settings.quality);
   const setWebglError = useGame((s) => s.setWebglError);
-  // nothing moves while paused: stop drawing frames to save battery (the last frame stays on screen)
-  const frozen = useGame((s) => s.screen === 'paused');
+  // nothing moves while paused, and the characters screen has its own 3D viewer: stop drawing
+  // the city behind them to save battery (the last frame stays on screen)
+  const frozen = useGame((s) => s.screen === 'paused' || s.modal === 'characters');
   const dpr: [number, number] = quality === 'low' ? [0.6, 0.9] : quality === 'medium' ? [0.9, 1.4] : [1, 1.5];
 
   return (
