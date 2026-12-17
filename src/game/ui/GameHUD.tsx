@@ -1,5 +1,4 @@
-import { useGame } from '../core/GameState';
-import { engine } from '../core/GameState';
+import { engine, useGame } from '../core/GameState';
 import { POWERUPS } from '../data/powerups';
 import { ZONES } from '../data/levels';
 import type { BranchDir } from '../world/TrackSegment';
