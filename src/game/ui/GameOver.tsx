@@ -9,11 +9,27 @@ const NEA_EXCUSES = [
   'El Nea: "Es que el Metro venía lleno…"',
 ];
 
+async function share(score: number, distance: number, showToast: (t: string) => void) {
+  const text = `Le saqué ${num(score)} puntos y ${num(distance)} m a La Cobradora en NEA RUNNER. ¿Usted cuánto aguanta?`;
+  const url = 'https://nea-runner.vercel.app/';
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: 'NEA RUNNER', text, url });
+      return;
+    }
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    showToast('📋 Copiado: péguelo donde quiera');
+  } catch {
+    /* the player closed the share sheet */
+  }
+}
+
 export function GameOver() {
   const result = useGame((s) => s.result);
   const save = useGame((s) => s.save);
   const restart = useGame((s) => s.restart);
   const goMenu = useGame((s) => s.goMenu);
+  const showToast = useGame((s) => s.showToast);
   if (!result) return null;
   const s = result.stats;
   const excuse = NEA_EXCUSES[(s.coins + Math.floor(s.distance)) % NEA_EXCUSES.length];
@@ -84,6 +100,7 @@ export function GameOver() {
           <Button variant="primary" onClick={restart}>
             VOLVER A INTENTAR
           </Button>
+          <Button onClick={() => share(s.score, s.distance, showToast)}>📣 COMPARTIR</Button>
           <Button variant="ghost" onClick={goMenu}>
             MENÚ PRINCIPAL
           </Button>
