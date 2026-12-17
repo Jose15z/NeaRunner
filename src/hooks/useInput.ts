@@ -68,8 +68,16 @@ export function useInput() {
     let downAt = 0;
     let lastTap = 0;
     const isUi = (t: EventTarget | null) => t instanceof Element && !!t.closest('[data-ui]');
+    const fingers = new Set<number>();
     const down = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') fingers.add(e.pointerId);
       if (isUi(e.target) || useGame.getState().screen !== 'playing') return;
+      // touching with two fingers at once pauses: phones get no pause button
+      if (fingers.size >= 2) {
+        tracking = false;
+        useGame.getState().pause();
+        return;
+      }
       tracking = true;
       lastDir = null;
       downAt = performance.now();
@@ -92,6 +100,7 @@ export function useInput() {
       engine.input(dir);
     };
     const up = (e: PointerEvent) => {
+      fingers.delete(e.pointerId);
       const wasTap = tracking && lastDir === null && e.type === 'pointerup' && performance.now() - downAt < 280;
       tracking = false;
       // a single tap does nothing (avoids accidental jumps); a quick double tap on a
