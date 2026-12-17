@@ -21,7 +21,7 @@ export function WebGLError({ message }: { message: string }) {
         <span className="logo-runner">RUNNER</span>
       </div>
       <p className="error-text">{message}</p>
-      <button className="btn btn-primary" onClick={() => location.reload()}>
+      <button type="button" className="btn btn-primary" onClick={() => location.reload()}>
         Recargar
       </button>
     </div>
