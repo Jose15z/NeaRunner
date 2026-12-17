@@ -1,3 +1,4 @@
+import { num } from '../../utils/format';
 import { useGame } from '../core/GameState';
 import { Button } from '../../components/Button';
 
@@ -26,11 +27,11 @@ export function GameOver() {
         <div className="stats-grid">
           <div>
             <small>Puntaje</small>
-            <strong>{s.score.toLocaleString('es-CO')}</strong>
+            <strong>{num(s.score)}</strong>
           </div>
           <div>
             <small>Distancia</small>
-            <strong>{Math.floor(s.distance).toLocaleString('es-CO')} m</strong>
+            <strong>{num(s.distance)} m</strong>
           </div>
           <div>
             <small>Monedas</small>
@@ -38,7 +39,7 @@ export function GameOver() {
           </div>
           <div>
             <small>Récord</small>
-            <strong>{save.bestScore.toLocaleString('es-CO')}</strong>
+            <strong>{num(save.bestScore)}</strong>
           </div>
           <div>
             <small>Esquivados</small>
