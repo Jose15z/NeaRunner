@@ -115,6 +115,9 @@ export function sanitize(s: SaveData): SaveData {
   s.runs = count(s.runs);
   s.missionCursor = count(s.missionCursor);
   s.multiplierLevel = Math.max(1, count(s.multiplierLevel, 1));
+  // never leave the player wearing something they do not own
+  if (!s.unlockedCharacters.includes(s.selectedCharacter)) s.selectedCharacter = 'nea';
+  if (!s.unlockedMotos.includes(s.selectedMoto)) s.selectedMoto = 'clasica';
   return s;
 }
 
