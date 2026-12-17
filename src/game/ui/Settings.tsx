@@ -1,9 +1,16 @@
+import { useEffect, useState } from 'react';
 import { useGame } from '../core/GameState';
 import type { Quality } from '../systems/SaveSystem';
 
 export function Settings() {
   const settings = useGame((s) => s.save.settings);
   const update = useGame((s) => s.updateSettings);
+  const [full, setFull] = useState(() => typeof document !== 'undefined' && !!document.fullscreenElement);
+  useEffect(() => {
+    const on = () => setFull(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', on);
+    return () => document.removeEventListener('fullscreenchange', on);
+  }, []);
   return (
     <div className="settings">
       <label>
@@ -44,7 +51,7 @@ export function Settings() {
           else document.documentElement.requestFullscreen?.().catch(() => undefined);
         }}
       >
-        ⛶ Pantalla completa
+        ⛶ {full ? 'Salir de pantalla completa' : 'Pantalla completa'}
       </button>
     </div>
   );
