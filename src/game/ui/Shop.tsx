@@ -1,3 +1,4 @@
+import { num } from '../../utils/format';
 import { UPGRADE_MAX, upgradePrice, useGame } from '../core/GameState';
 import { MOTO_SKINS } from '../data/characters';
 import { POWERUPS } from '../data/powerups';
@@ -15,7 +16,7 @@ export function Shop() {
   const selectMoto = useGame((s) => s.selectMoto);
   return (
     <div className="shop">
-      <div className="shop-coins">🪙 {save.coins.toLocaleString('es-CO')}</div>
+      <div className="shop-coins">🪙 {num(save.coins)}</div>
       <h3>Mejoras de poderes</h3>
       <div className="card-list">
         {UPGRADABLE.map((p) => {
@@ -41,7 +42,7 @@ export function Shop() {
                   <span className="maxed">MÁX</span>
                 ) : (
                   <Button variant="primary" disabled={save.coins < price} onClick={() => buyUpgrade(p)}>
-                    🪙 {price.toLocaleString('es-CO')}
+                    🪙 {num(price)}
                   </Button>
                 )}
               </div>
@@ -69,7 +70,7 @@ export function Shop() {
                   </Button>
                 ) : (
                   <Button variant="primary" disabled={save.coins < m.price} onClick={() => buyMoto(m.id)}>
-                    🪙 {m.price.toLocaleString('es-CO')}
+                    🪙 {num(m.price)}
                   </Button>
                 )}
               </div>
@@ -116,12 +117,12 @@ function MissionList({ save }: { save: SaveData }) {
             <div style={{ width: `${Math.min(100, (m.progress / m.def.target) * 100)}%` }} />
           </div>
           <small className="mission-prog">
-            {Math.floor(Math.min(m.progress, m.def.target)).toLocaleString('es-CO')} / {m.def.target.toLocaleString('es-CO')}
+            {num(Math.min(m.progress, m.def.target))} / {num(m.def.target)}
           </small>
         </div>
       ))}
       <div className="stats-mini">
-        Partidas: {save.runs} · Mejor distancia: {save.bestDistance.toLocaleString('es-CO')} m · Monedas totales: {save.totalCoins.toLocaleString('es-CO')}
+        Partidas: {save.runs} · Mejor distancia: {num(save.bestDistance)} m · Monedas totales: {num(save.totalCoins)}
       </div>
     </div>
   );
