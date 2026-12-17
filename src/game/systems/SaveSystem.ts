@@ -10,6 +10,10 @@ export interface Settings {
   shake: boolean;
   /** short phone vibrations on hits and power-ups */
   haptics: boolean;
+  /** silences everything without losing the chosen volumes */
+  muted: boolean;
+  /** frames-per-second counter in the corner */
+  showFps: boolean;
 }
 
 export interface SaveData {
@@ -64,6 +68,8 @@ export function defaultSave(): SaveData {
       quality: 'high',
       shake: true,
       haptics: true,
+      muted: false,
+      showFps: false,
     },
   };
 }

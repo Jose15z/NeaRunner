@@ -33,8 +33,9 @@ export function App() {
   const [webgl] = useState(hasWebGL);
 
   useEffect(() => {
-    AudioManager.setVolumes(settings.musicVolume, settings.sfxVolume, settings.voices);
-  }, [settings.musicVolume, settings.sfxVolume, settings.voices]);
+    const m = settings.muted ? 0 : 1;
+    AudioManager.setVolumes(settings.musicVolume * m, settings.sfxVolume * m, settings.voices && !settings.muted);
+  }, [settings.musicVolume, settings.sfxVolume, settings.voices, settings.muted]);
 
   useEffect(() => {
     const onVis = () => (document.hidden ? AudioManager.suspend() : AudioManager.resume());
