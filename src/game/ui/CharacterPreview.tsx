@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { buildHumanoid } from '../characters/buildHumanoid';
 import type { CharacterLook } from '../data/characters';
 import { EnvironmentReflections } from '../world/EnvironmentReflections';
+import { useGame } from '../core/GameState';
 
 /** The character on a turntable, breathing and glancing around while it waits. */
 function Figure({ look }: { look: CharacterLook }) {
@@ -42,14 +43,15 @@ function Figure({ look }: { look: CharacterLook }) {
 export function CharacterPreview({ look, title, subtitle, perk, locked }: { look: CharacterLook; title: string; subtitle?: string; perk?: string; locked?: boolean }) {
   // stop spinning while the player turns it by hand; pick it up again after a while
   const [spin, setSpin] = useState(true);
+  const quality = useGame((s) => s.save.settings.quality);
   const idle = useRef<number | undefined>(undefined);
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   useEffect(() => () => window.clearTimeout(idle.current), []);
   return (
     <div className="preview3d" onDoubleClick={() => controls.current?.reset()} title="Doble clic para centrar">
       <Canvas
-        dpr={[1, 1.75]}
-        shadows
+        dpr={quality === 'low' ? 1 : quality === 'medium' ? [1, 1.5] : [1, 1.75]}
+        shadows={quality !== 'low'}
         camera={{ position: [0, 1.15, 4.6], fov: 30 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         onCreated={({ gl }) => {
