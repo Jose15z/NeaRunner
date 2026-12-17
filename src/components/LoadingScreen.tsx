@@ -1,4 +1,20 @@
+import { useEffect, useState } from 'react';
+
+const TIPS = [
+  'Calentando la arepa…',
+  'Tip: en los cruces en T hay que voltear, el muro no perdona.',
+  'Tip: súbase a las busetas por las rampas amarillas.',
+  'Tip: la empanada aguanta un golpe. Cómasela con ají.',
+  'Tip: correr limpio sube el multiplicador cada 20 segundos.',
+  'Tip: en el aire, ↓ lo baja de una.',
+];
+
 export function LoadingScreen() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setI((n) => (n + 1) % TIPS.length), 2200);
+    return () => window.clearInterval(t);
+  }, []);
   return (
     <div className="loading" data-ui>
       <div className="logo logo-small">
@@ -8,7 +24,9 @@ export function LoadingScreen() {
       <div className="loading-bar">
         <div />
       </div>
-      <p>Calentando la arepa…</p>
+      <p key={i} className="loading-tip">
+        {TIPS[i]}
+      </p>
     </div>
   );
 }
