@@ -26,7 +26,7 @@ export function GameOver() {
         {result.newBest ? (
           <div className="new-best">🏆 ¡NUEVO RÉCORD!</div>
         ) : (
-          save.bestScore > 0 && <div className="near-best">Le faltaron {num(save.bestScore - s.score)} puntos para el récord</div>
+          save.bestScore > s.score && <div className="near-best">Le faltaron {num(save.bestScore - s.score)} puntos para el récord</div>
         )}
         <div className="stats-grid">
           <div>
