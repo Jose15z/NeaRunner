@@ -33,6 +33,12 @@ export function Settings() {
         <span>Vibración de cámara</span>
         <input type="checkbox" checked={settings.shake} onChange={(e) => update({ shake: e.target.checked })} />
       </label>
+      {typeof navigator !== 'undefined' && 'vibrate' in navigator && (
+        <label className="row">
+          <span>Vibración del celular</span>
+          <input type="checkbox" checked={settings.haptics} onChange={(e) => update({ haptics: e.target.checked })} />
+        </label>
+      )}
       <div className="quality">
         <span>Calidad gráfica</span>
         <div className="seg-control">
