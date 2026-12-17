@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { CONFIG } from './GameConfig';
 import { GameEngine, type RunSetup } from './GameEngine';
-import { loadSave, writeSave, detectDefaultQuality, type SaveData, type Settings } from '../systems/SaveSystem';
+import { loadSave, writeSave, defaultSave, detectDefaultQuality, type SaveData, type Settings } from '../systems/SaveSystem';
 import { applyRun, type MissionResult } from '../systems/MissionSystem';
 import { CHARACTERS, MOTO_SKINS, characterById } from '../data/characters';
 import type { TimedPower } from '../powerups/PowerUpManager';
@@ -73,6 +73,8 @@ interface GameStore {
   buyUpgrade: (p: TimedPower) => boolean;
   updateSettings: (s: Partial<Settings>) => void;
   setWebglError: (e: string | null) => void;
+  /** wipes coins, unlocks, records and missions; keeps the player's settings */
+  resetProgress: () => void;
 }
 
 export const UPGRADE_MAX = 5;
@@ -253,6 +255,11 @@ export const useGame = create<GameStore>((set, get) => ({
     set({ save });
   },
   setWebglError: (webglError) => set({ webglError }),
+  resetProgress: () => {
+    const save = { ...defaultSave(), settings: get().save.settings };
+    writeSave(save);
+    set({ save, result: null });
+  },
 }));
 
 // Debug handle for development tools (not used by the game itself)
