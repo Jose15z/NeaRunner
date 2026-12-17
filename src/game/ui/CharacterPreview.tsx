@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -43,9 +43,10 @@ export function CharacterPreview({ look, title, subtitle, perk, locked }: { look
   // stop spinning while the player turns it by hand; pick it up again after a while
   const [spin, setSpin] = useState(true);
   const idle = useRef<number | undefined>(undefined);
+  const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   useEffect(() => () => window.clearTimeout(idle.current), []);
   return (
-    <div className="preview3d">
+    <div className="preview3d" onDoubleClick={() => controls.current?.reset()} title="Doble clic para centrar">
       <Canvas
         dpr={[1, 1.75]}
         shadows
@@ -63,6 +64,7 @@ export function CharacterPreview({ look, title, subtitle, perk, locked }: { look
         <Figure look={look} />
         <ContactShadows position={[0, 0.001, 0]} opacity={0.55} scale={3} blur={2.2} far={1.5} />
         <OrbitControls
+          ref={controls}
           enablePan={false}
           target={[0, 0.92, 0]}
           minDistance={1.4}
