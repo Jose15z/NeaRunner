@@ -1,3 +1,4 @@
+import { num } from '../../utils/format';
 import { useState } from 'react';
 import { useGame } from '../core/GameState';
 import { CharacterPreview } from './CharacterPreview';
@@ -76,7 +77,7 @@ export function CharacterSelection() {
                     }}
                     disabled={save.coins < c.price}
                   >
-                    🪙 {c.price.toLocaleString('es-CO')}
+                    🪙 {num(c.price)}
                   </Button>
                 )}
               </div>
@@ -102,7 +103,7 @@ export function CharacterSelection() {
                       >
                         <span className="outfit-dot" style={{ background: `linear-gradient(135deg, ${look.ruana ?? look.jacket ?? look.shirt} 55%, ${look.patternColor ?? look.pants} 55%)` }} />
                         <span className="outfit-name">{o.name}</span>
-                        <span className="outfit-price">{!owned ? (o.price ? `🪙 ${o.price.toLocaleString('es-CO')}` : '—') : on ? 'Puesta' : have ? 'Poner' : `🪙 ${o.price.toLocaleString('es-CO')}`}</span>
+                        <span className="outfit-price">{!owned ? (o.price ? `🪙 ${num(o.price)}` : '—') : on ? 'Puesta' : have ? 'Poner' : `🪙 ${num(o.price)}`}</span>
                       </button>
                       <button className="peek peek-mini" onClick={() => setPreview({ id: c.id, outfit: o.id })} aria-label={`Ver ${o.name} de ${c.name}`} disabled={peeking}>
                         👁
