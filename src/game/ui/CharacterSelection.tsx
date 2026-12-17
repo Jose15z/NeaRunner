@@ -76,6 +76,7 @@ export function CharacterSelection() {
                       setPreview({ id: c.id, outfit: 'base' });
                     }}
                     disabled={save.coins < c.price}
+                    title={save.coins < c.price ? `Le faltan ${num(c.price - save.coins)} monedas` : undefined}
                   >
                     🪙 {num(c.price)}
                   </Button>
@@ -99,7 +100,13 @@ export function CharacterSelection() {
                           else buyOutfit(c.id, o.id);
                           setPreview({ id: c.id, outfit: o.id });
                         }}
-                        title={owned ? o.name : `Desbloquee a ${c.name} para usar esta pinta`}
+                        title={
+                          !owned
+                            ? `Desbloquee a ${c.name} para usar esta pinta`
+                            : !have && save.coins < o.price
+                              ? `Le faltan ${num(o.price - save.coins)} monedas`
+                              : o.name
+                        }
                       >
                         <span className="outfit-dot" style={{ background: `linear-gradient(135deg, ${look.ruana ?? look.jacket ?? look.shirt} 55%, ${look.patternColor ?? look.pants} 55%)` }} />
                         <span className="outfit-name">{o.name}</span>
