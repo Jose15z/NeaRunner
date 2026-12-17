@@ -1450,3 +1450,10 @@ kbd {
 .scope-total {
   background: var(--yellow);
 }
+
+.near-best {
+  text-align: center;
+  font-weight: 700;
+  opacity: 0.8;
+  margin: 2px 0 8px;
+}

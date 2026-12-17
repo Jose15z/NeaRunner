@@ -23,7 +23,11 @@ export function GameOver() {
         <div className="caught-stamp">¡LO COGIERON!</div>
         <p className="caught-quote">La Cobradora: "{result.quote}"</p>
         <p className="caught-excuse">{excuse}</p>
-        {result.newBest && <div className="new-best">🏆 ¡NUEVO RÉCORD!</div>}
+        {result.newBest ? (
+          <div className="new-best">🏆 ¡NUEVO RÉCORD!</div>
+        ) : (
+          save.bestScore > 0 && <div className="near-best">Le faltaron {num(save.bestScore - s.score)} puntos para el récord</div>
+        )}
         <div className="stats-grid">
           <div>
             <small>Puntaje</small>
