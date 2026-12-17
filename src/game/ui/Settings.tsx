@@ -7,11 +7,15 @@ export function Settings() {
   return (
     <div className="settings">
       <label>
-        <span>Música</span>
+        <span>
+          Música <output>{Math.round(settings.musicVolume * 100)}%</output>
+        </span>
         <input type="range" min={0} max={1} step={0.05} value={settings.musicVolume} onChange={(e) => update({ musicVolume: +e.target.value })} />
       </label>
       <label>
-        <span>Efectos</span>
+        <span>
+          Efectos <output>{Math.round(settings.sfxVolume * 100)}%</output>
+        </span>
         <input type="range" min={0} max={1} step={0.05} value={settings.sfxVolume} onChange={(e) => update({ sfxVolume: +e.target.value })} />
       </label>
       <label className="row">
