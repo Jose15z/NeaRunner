@@ -20,7 +20,7 @@ export function useInput() {
         else if (st.screen === 'paused' && !st.modal) st.resume();
         return;
       }
-      if (st.screen === 'paused' && !st.modal && e.code === 'Enter') {
+      if (st.screen === 'paused' && !st.modal && e.code === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         st.resume();
         return;
