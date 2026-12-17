@@ -249,8 +249,8 @@ export function buildHumanoid(look: CharacterLook): Rig {
 
   const H = look.height ?? 1;
   const belly = look.belly ?? 1;
-  // slightly smaller than the old cartoon head so the body reads closer to real proportions
-  const headS = (look.headScale ?? 1.1) * 0.24 * 0.88;
+  // about six heads tall: still a touch heroic, but no longer the big cartoon head
+  const headS = (look.headScale ?? 1.1) * 0.24 * 0.62;
 
   const root = new THREE.Group();
   const body = joint(root, 0, 0, 0);
@@ -490,8 +490,8 @@ export function buildHumanoid(look: CharacterLook): Rig {
   }
 
   const neck = joint(torso, 0, 0.5, 0);
-  neck.add(part(organicLimb(0.058, 0.05, 'neck', 1, 0, 1), skin, 1, 1, 1, 0, 0.03, 0));
-  const head = joint(neck, 0, 0.1 + headS * 0.85, 0);
+  neck.add(part(organicLimb(0.064, 0.09, 'neck', 1, 0, 1), skin, 1, 1, 1, 0, 0.05, 0));
+  const head = joint(neck, 0, 0.08 + headS * 0.9, -0.012);
   head.add(part(SHAPES.head, skin, headS, headS * 1.05, headS * 0.98, 0, 0, 0));
   // ears
   for (const sx of [-1, 1]) head.add(part(SHAPES.ear, skin, sx * headS * 0.1, headS * 0.24, headS * 0.15, sx * headS * 0.95, 0, headS * 0.02));
