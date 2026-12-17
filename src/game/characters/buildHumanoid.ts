@@ -132,6 +132,12 @@ function torsoBand(phi: number, width: number, y0: number, y1: number, lift: num
   return g;
 }
 
+/** Eyelids: caps of a unit sphere that wrap the eyeball from above and below. */
+const LID_UPPER = new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, 1.18);
+const LID_LOWER = new THREE.SphereGeometry(1, 28, 10, 0, Math.PI * 2, Math.PI - 0.95, 0.95);
+/** Thin dark band along the edge of the upper lid (lashes, read at a distance). */
+const LASH = new THREE.SphereGeometry(1, 28, 2, 0, Math.PI * 2, 1.08, 0.12);
+
 /** One link of a gold curb chain (unit torus, scaled per link). */
 const LINK = new THREE.TorusGeometry(1, 0.32, 6, 12);
 
@@ -245,7 +251,6 @@ export function buildHumanoid(look: CharacterLook): Rig {
   const hairM = cloth(look.hair, 'hair');
   const gold = mat('#ffc928', { rough: 0.25, metal: 0.9 });
   const dark = mat('#141414', { rough: 0.4 });
-  const white = mat('#ffffff', { rough: 0.3 });
 
   const H = look.height ?? 1;
   const belly = look.belly ?? 1;
@@ -496,19 +501,27 @@ export function buildHumanoid(look: CharacterLook): Rig {
   // ears
   for (const sx of [-1, 1]) head.add(part(SHAPES.ear, skin, sx * headS * 0.1, headS * 0.24, headS * 0.15, sx * headS * 0.95, 0, headS * 0.02));
   // (the nose is sculpted into the head mesh)
-  // eyes: sclera, coloured iris, pupil, catch-light and a lash line; soft cheeks
-  const iris = mat(look.eyes ?? '#5a3a1e', { rough: 0.3 });
-  const shine = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 });
-  const blush = mat('#f472b6', { opacity: 0.22, rough: 0.9 });
+  // eyes: an eyeball sitting in the sculpted socket, a slightly domed iris and pupil, skin
+  // eyelids wrapping the top and bottom (so only an almond of white shows), a dark lash
+  // line on the upper lid and a tiny catch-light
+  const iris = mat(look.eyes ?? '#5a3a1e', { rough: 0.25 });
+  const sclera = mat('#f4efe9', { rough: 0.35 });
+  const shine = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.8 });
   for (const sx of [-1, 1]) {
-    head.add(part(GEO.sphere, white, headS * 0.19, headS * 0.21, headS * 0.09, sx * headS * 0.36, headS * 0.18, -headS * 0.9));
-    head.add(part(GEO.sphere, iris, headS * 0.12, headS * 0.13, headS * 0.05, sx * headS * 0.35, headS * 0.16, -headS * 0.965));
-    head.add(part(GEO.sphereLow, dark, headS * 0.06, headS * 0.065, headS * 0.03, sx * headS * 0.35, headS * 0.16, -headS * 0.99));
-    head.add(part(GEO.sphereLow, shine, headS * 0.03, headS * 0.03, headS * 0.02, sx * headS * 0.31, headS * 0.21, -headS * 1.0));
-    const lash = part(GEO.rbox, dark, headS * 0.36, headS * 0.035, headS * 0.05, sx * headS * 0.36, headS * 0.36, -headS * 0.92);
-    lash.rotation.z = -sx * 0.12;
-    head.add(lash);
-    head.add(part(GEO.sphereLow, blush, headS * 0.17, headS * 0.1, headS * 0.04, sx * headS * 0.56, -headS * 0.15, -headS * 0.82));
+    const eye = joint(head, sx * headS * 0.33, headS * 0.15, -headS * 0.76);
+    eye.add(part(GEO.sphere, sclera, headS * 0.15, headS * 0.15, headS * 0.12, 0, 0, 0));
+    eye.add(part(GEO.sphere, iris, headS * 0.075, headS * 0.075, headS * 0.03, -sx * headS * 0.006, -headS * 0.004, -headS * 0.105));
+    eye.add(part(GEO.sphereLow, dark, headS * 0.034, headS * 0.034, headS * 0.012, -sx * headS * 0.006, -headS * 0.004, -headS * 0.132));
+    eye.add(part(GEO.sphereLow, shine, headS * 0.014, headS * 0.014, headS * 0.008, -sx * headS * 0.03, headS * 0.025, -headS * 0.136));
+    const upper = part(LID_UPPER, skin, headS * 0.162, headS * 0.162, headS * 0.132, 0, 0, 0);
+    upper.rotation.x = -0.08;
+    eye.add(upper);
+    const lash = part(LASH, dark, headS * 0.166, headS * 0.166, headS * 0.136, 0, 0, 0);
+    lash.rotation.x = -0.08;
+    eye.add(lash);
+    const lower = part(LID_LOWER, skin, headS * 0.158, headS * 0.158, headS * 0.128, 0, 0, 0);
+    lower.rotation.x = 0.2;
+    eye.add(lower);
   }
   if (look.facePaint) {
     const fp = mat(look.facePaint, { rough: 0.6 });
