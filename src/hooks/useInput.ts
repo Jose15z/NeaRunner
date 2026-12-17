@@ -65,11 +65,14 @@ export function useInput() {
     let sy = 0;
     let tracking = false;
     let lastDir: 'left' | 'right' | 'jump' | 'slide' | null = null;
+    let downAt = 0;
+    let lastTap = 0;
     const isUi = (t: EventTarget | null) => t instanceof Element && !!t.closest('[data-ui]');
     const down = (e: PointerEvent) => {
       if (isUi(e.target) || useGame.getState().screen !== 'playing') return;
       tracking = true;
       lastDir = null;
+      downAt = performance.now();
       sx = e.clientX;
       sy = e.clientY;
     };
@@ -88,9 +91,17 @@ export function useInput() {
       lastDir = dir;
       engine.input(dir);
     };
-    const up = () => {
-      // a quick tap without swipe does nothing (avoids accidental jumps)
+    const up = (e: PointerEvent) => {
+      const wasTap = tracking && lastDir === null && e.type === 'pointerup' && performance.now() - downAt < 280;
       tracking = false;
+      // a single tap does nothing (avoids accidental jumps); a quick double tap on a
+      // touch screen fires the pitazo, so phones need no on-screen button for it
+      if (!wasTap || e.pointerType !== 'touch' || useGame.getState().screen !== 'playing') return;
+      const now = performance.now();
+      if (now - lastTap < 320) {
+        lastTap = 0;
+        engine.input('ability');
+      } else lastTap = now;
     };
     const onVisibility = () => {
       if (document.hidden) useGame.getState().pause();
