@@ -10,6 +10,7 @@ import { Settings } from '../game/ui/Settings';
 import { CharacterSelection } from '../game/ui/CharacterSelection';
 import { Missions, Shop } from '../game/ui/Shop';
 import { Modal } from '../components/Modal';
+import { FpsMeter } from '../components/FpsMeter';
 import { LoadingScreen, WebGLError } from '../components/LoadingScreen';
 
 const GameCanvas = lazy(() => import('./GameCanvas').then((m) => ({ default: m.GameCanvas })));
@@ -94,6 +95,7 @@ export function App() {
       <div className="rotate-hint" data-ui>
         📱↻ Gire el celular para jugar más cómodo
       </div>
+      {settings.showFps && <FpsMeter />}
       {webglError && <WebGLError message={webglError} />}
     </div>
   );

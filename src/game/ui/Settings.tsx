@@ -43,6 +43,10 @@ export function Settings() {
           <input type="checkbox" checked={settings.haptics} onChange={(e) => update({ haptics: e.target.checked })} />
         </label>
       )}
+      <label className="row">
+        <span>Mostrar FPS</span>
+        <input type="checkbox" checked={settings.showFps} onChange={(e) => update({ showFps: e.target.checked })} />
+      </label>
       <div className="quality">
         <span>Calidad gráfica</span>
         <div className="seg-control">

@@ -1356,3 +1356,16 @@ kbd {
   z-index: 20;
   pointer-events: none;
 }
+
+.fps-meter {
+  position: absolute;
+  left: max(6px, env(safe-area-inset-left));
+  bottom: max(6px, env(safe-area-inset-bottom));
+  z-index: 30;
+  font: 700 11px/1 ui-monospace, monospace;
+  color: #9dffb0;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 3px 6px;
+  border-radius: 6px;
+  pointer-events: none;
+}
