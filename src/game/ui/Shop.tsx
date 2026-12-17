@@ -8,6 +8,8 @@ import type { TimedPower } from '../powerups/PowerUpManager';
 
 const secs = (p: TimedPower, lvl: number) => (CONFIG.powerDuration[p] + lvl * CONFIG.powerUpgradeStep).toFixed(1).replace('.', ',');
 
+const missing = (coins: number, price: number) => (coins < price ? `Le faltan ${num(price - coins)} monedas` : undefined);
+
 const UPGRADABLE: TimedPower[] = ['metrocable', 'moto', 'tarjeta', 'tintico'];
 
 export function Shop() {
@@ -45,7 +47,7 @@ export function Shop() {
                 {lvl >= UPGRADE_MAX ? (
                   <span className="maxed">MÁX</span>
                 ) : (
-                  <Button variant="primary" disabled={save.coins < price} onClick={() => buyUpgrade(p)}>
+                  <Button variant="primary" disabled={save.coins < price} title={missing(save.coins, price)} onClick={() => buyUpgrade(p)}>
                     🪙 {num(price)}
                   </Button>
                 )}
@@ -78,7 +80,7 @@ export function Shop() {
                     {selected ? 'Equipada' : 'Equipar'}
                   </Button>
                 ) : (
-                  <Button variant="primary" disabled={save.coins < m.price} onClick={() => buyMoto(m.id)}>
+                  <Button variant="primary" disabled={save.coins < m.price} title={missing(save.coins, m.price)} onClick={() => buyMoto(m.id)}>
                     🪙 {num(m.price)}
                   </Button>
                 )}
