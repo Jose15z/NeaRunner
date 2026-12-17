@@ -64,24 +64,29 @@ export function useInput() {
     let sx = 0;
     let sy = 0;
     let tracking = false;
-    let fired = false;
+    let lastDir: 'left' | 'right' | 'jump' | 'slide' | null = null;
     const isUi = (t: EventTarget | null) => t instanceof Element && !!t.closest('[data-ui]');
     const down = (e: PointerEvent) => {
       if (isUi(e.target) || useGame.getState().screen !== 'playing') return;
       tracking = true;
-      fired = false;
+      lastDir = null;
       sx = e.clientX;
       sy = e.clientY;
     };
     const move = (e: PointerEvent) => {
-      if (!tracking || fired) return;
+      if (!tracking) return;
       const dx = e.clientX - sx;
       const dy = e.clientY - sy;
       const min = Math.max(24, Math.min(window.innerWidth, window.innerHeight) * 0.045);
       if (Math.abs(dx) < min && Math.abs(dy) < min) return;
-      fired = true;
-      if (Math.abs(dx) > Math.abs(dy)) engine.input(dx < 0 ? 'left' : 'right');
-      else engine.input(dy < 0 ? 'jump' : 'slide');
+      const dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'jump' : 'slide';
+      // re-anchor so a second swipe works without lifting the finger (e.g. left then up),
+      // but one long swipe in the same direction still counts only once
+      sx = e.clientX;
+      sy = e.clientY;
+      if (dir === lastDir) return;
+      lastDir = dir;
+      engine.input(dir);
     };
     const up = () => {
       // a quick tap without swipe does nothing (avoids accidental jumps)
