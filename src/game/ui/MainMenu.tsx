@@ -73,6 +73,11 @@ export function MainMenu() {
         {missions.map((m) => (
           <div key={m.def.id} className={`mini-mission ${m.done ? 'done' : ''}`}>
             {m.done ? '✅' : '🎯'} {m.def.text}
+            {!m.done && (
+              <span className="mini-bar">
+                <span style={{ width: `${Math.min(100, (m.progress / m.def.target) * 100)}%` }} />
+              </span>
+            )}
           </div>
         ))}
       </div>
