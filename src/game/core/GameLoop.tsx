@@ -53,6 +53,7 @@ export function GameLoop() {
           break;
         case 'powerup': {
           AudioManager.play('powerup');
+          buzz(25);
           if (ev.power === 'metrocable') AudioManager.play('cable');
           if (ev.power === 'moto') AudioManager.motoEngine(true, engine.speed);
           const def = POWERUPS[ev.power];
