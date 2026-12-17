@@ -1324,3 +1324,16 @@ kbd {
 .shop-coins {
   font-variant-numeric: tabular-nums;
 }
+
+.modal-body {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(21, 16, 31, 0.45) transparent;
+  overscroll-behavior: contain;
+}
+.modal-body::-webkit-scrollbar {
+  width: 8px;
+}
+.modal-body::-webkit-scrollbar-thumb {
+  background: rgba(21, 16, 31, 0.35);
+  border-radius: 8px;
+}
