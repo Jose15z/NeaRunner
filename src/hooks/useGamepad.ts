@@ -47,6 +47,15 @@ export function useGamepad() {
       }
     };
     raf = requestAnimationFrame(poll);
-    return () => cancelAnimationFrame(raf);
+    // pulling the cable mid-run should not leave the player running blind
+    const onDisconnect = () => useGame.getState().pause();
+    const onConnect = () => useGame.getState().showToast('🎮 Control conectado');
+    window.addEventListener('gamepaddisconnected', onDisconnect);
+    window.addEventListener('gamepadconnected', onConnect);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('gamepaddisconnected', onDisconnect);
+      window.removeEventListener('gamepadconnected', onConnect);
+    };
   }, []);
 }
