@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -40,6 +40,10 @@ function Figure({ look }: { look: CharacterLook }) {
  * to zoom; it slowly spins on its own until touched.
  */
 export function CharacterPreview({ look, title, subtitle, perk, locked }: { look: CharacterLook; title: string; subtitle?: string; perk?: string; locked?: boolean }) {
+  // stop spinning while the player turns it by hand; pick it up again after a while
+  const [spin, setSpin] = useState(true);
+  const idle = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(idle.current), []);
   return (
     <div className="preview3d">
       <Canvas
@@ -65,8 +69,15 @@ export function CharacterPreview({ look, title, subtitle, perk, locked }: { look
           maxDistance={5.5}
           minPolarAngle={0.6}
           maxPolarAngle={1.75}
-          autoRotate
+          autoRotate={spin}
           autoRotateSpeed={1.4}
+          onStart={() => {
+            window.clearTimeout(idle.current);
+            setSpin(false);
+          }}
+          onEnd={() => {
+            idle.current = window.setTimeout(() => setSpin(true), 4000);
+          }}
         />
       </Canvas>
       <div className="preview3d-label">
