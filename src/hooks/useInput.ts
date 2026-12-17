@@ -10,7 +10,9 @@ export function useInput() {
     const onKey = (e: KeyboardEvent) => {
       const st = useGame.getState();
       if (e.repeat) return;
-      if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey) {
+      // leave browser shortcuts (Ctrl/Cmd+R, Cmd+W…) alone
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === 'KeyM') {
         st.updateSettings({ muted: !st.save.settings.muted });
         st.showToast(st.save.settings.muted ? '🔊 Sonido activado' : '🔇 Sonido silenciado');
         return;
