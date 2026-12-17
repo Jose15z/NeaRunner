@@ -1411,3 +1411,25 @@ kbd {
 .stats-mini strong {
   font-variant-numeric: tabular-nums;
 }
+
+.mission-set {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.mission-set span {
+  width: 26px;
+  height: 10px;
+  border-radius: 6px;
+  border: 2px solid var(--ink);
+  background: transparent;
+}
+.mission-set span.on {
+  background: var(--green);
+}
+.mission-set strong {
+  margin-left: 4px;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+}

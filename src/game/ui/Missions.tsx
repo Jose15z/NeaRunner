@@ -10,8 +10,17 @@ export function Missions() {
 
 function MissionList({ save }: { save: SaveData }) {
   const ms = activeMissions(save);
+  const done = ms.filter((m) => m.done).length;
   return (
     <div className="missions">
+      <div className="mission-set" aria-label={`${done} de 3 misiones completas`}>
+        {ms.map((m) => (
+          <span key={m.def.id} className={m.done ? 'on' : ''} />
+        ))}
+        <strong>
+          {done}/3 → ×{save.multiplierLevel + 1}
+        </strong>
+      </div>
       <p>
         Complete las tres para subir el multiplicador permanente (ahora <strong>×{save.multiplierLevel}</strong>).
       </p>
