@@ -23,6 +23,10 @@ export interface SaveData {
   coins: number;
   totalCoins: number;
   runs: number;
+  /** lifetime metres run, over every game */
+  totalDistance: number;
+  /** lifetime seconds spent running */
+  playTime: number;
   unlockedCharacters: string[];
   selectedCharacter: string;
   unlockedMotos: string[];
@@ -50,6 +54,8 @@ export function defaultSave(): SaveData {
     coins: 0,
     totalCoins: 0,
     runs: 0,
+    totalDistance: 0,
+    playTime: 0,
     unlockedCharacters: ['nea'],
     selectedCharacter: 'nea',
     unlockedMotos: ['clasica'],
@@ -123,6 +129,8 @@ export function sanitize(s: SaveData): SaveData {
   s.coins = count(s.coins);
   s.totalCoins = Math.max(count(s.totalCoins), s.coins);
   s.runs = count(s.runs);
+  s.totalDistance = count(s.totalDistance);
+  s.playTime = count(s.playTime);
   s.missionCursor = count(s.missionCursor);
   s.multiplierLevel = Math.max(1, count(s.multiplierLevel, 1));
   // never leave the player wearing something they do not own

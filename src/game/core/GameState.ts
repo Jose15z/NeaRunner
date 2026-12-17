@@ -176,6 +176,8 @@ export const useGame = create<GameStore>((set, get) => ({
     save.coins += stats.coins;
     save.totalCoins += stats.coins;
     save.runs++;
+    save.totalDistance = Math.floor(save.totalDistance + stats.distance);
+    save.playTime = Math.floor(save.playTime + stats.time);
     const missions = applyRun(save, stats);
     writeSave(save);
     set({ save, screen: 'gameover', result: { stats, newBest, missions, quote }, decision: null });
