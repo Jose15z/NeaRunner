@@ -76,6 +76,10 @@ export function GameOver() {
             {result.missions.levelUp && <div className="level-up">⬆ ¡Multiplicador permanente ×{save.multiplierLevel}!</div>}
           </div>
         )}
+        <div className="wallet">
+          Ahora tiene <strong>🪙 {num(save.coins)}</strong>
+          {result.missions.rewards > 0 && <span> (incluye +{num(result.missions.rewards)} de misiones)</span>}
+        </div>
         <div className="panel-actions">
           <Button variant="primary" onClick={restart}>
             VOLVER A INTENTAR
