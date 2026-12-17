@@ -1294,3 +1294,14 @@ kbd {
     height: clamp(200px, 34vh, 280px);
   }
 }
+
+/* ─── accessibility & polish ──────────────────────────── */
+.btn:focus-visible,
+.hud-pause:focus-visible,
+.ability-btn:focus-visible,
+.seg-control button:focus-visible,
+.peek:focus-visible,
+.peek-mini:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 3px;
+}
