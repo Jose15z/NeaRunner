@@ -56,6 +56,11 @@ export function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const base = 'NEA RUNNER — La cuota pendiente';
+    document.title = screen === 'paused' ? `⏸ Pausa · ${base}` : screen === 'gameover' ? `¡Lo cogieron! · ${base}` : base;
+  }, [screen]);
+
   if (!webgl) return <WebGLError message="Su navegador no soporta WebGL. Pruebe con Chrome, Edge, Firefox o Safari actualizados." />;
 
   const close = () => openModal(null);
