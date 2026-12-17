@@ -1,0 +1,12 @@
+{
+  "name": "NEA RUNNER — La cuota pendiente",
+  "short_name": "NEA RUNNER",
+  "description": "Endless runner 3D por Medellín.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#120c1c",
+  "theme_color": "#ff2e88",
+  "lang": "es-CO",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
