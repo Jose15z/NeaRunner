@@ -29,7 +29,7 @@ function MissionList({ save }: { save: SaveData }) {
           <div className="mission-text">
             {m.done ? '✅' : '🎯'} {m.def.text}
             <small>
-              {m.def.scope === 'run' ? 'en una sola partida' : 'acumulado'} · +{m.def.reward} 🪙
+              <span className={`scope scope-${m.def.scope}`}>{m.def.scope === 'run' ? 'una partida' : 'acumulado'}</span> +{m.def.reward} 🪙
             </small>
           </div>
           <div className="mission-bar">
