@@ -1390,3 +1390,24 @@ kbd {
   border-color: rgba(176, 18, 79, 0.5) !important;
   width: 100%;
 }
+
+.stats-mini {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 6px;
+}
+.stats-mini > div {
+  background: rgba(21, 16, 31, 0.06);
+  border-radius: 10px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+}
+.stats-mini small {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+.stats-mini strong {
+  font-variant-numeric: tabular-nums;
+}

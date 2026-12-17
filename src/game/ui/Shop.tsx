@@ -1,4 +1,4 @@
-import { num } from '../../utils/format';
+import { clock, meters, num } from '../../utils/format';
 import { UPGRADE_MAX, upgradePrice, useGame } from '../core/GameState';
 import { MOTO_SKINS } from '../data/characters';
 import { POWERUPS } from '../data/powerups';
@@ -122,7 +122,30 @@ function MissionList({ save }: { save: SaveData }) {
         </div>
       ))}
       <div className="stats-mini">
-        Partidas: {save.runs} · Mejor distancia: {num(save.bestDistance)} m · Monedas totales: {num(save.totalCoins)}
+        <div>
+          <small>Partidas</small>
+          <strong>{num(save.runs)}</strong>
+        </div>
+        <div>
+          <small>Mejor distancia</small>
+          <strong>{meters(save.bestDistance)}</strong>
+        </div>
+        <div>
+          <small>Distancia total</small>
+          <strong>{meters(save.totalDistance)}</strong>
+        </div>
+        <div>
+          <small>Tiempo corriendo</small>
+          <strong>{clock(save.playTime)}</strong>
+        </div>
+        <div>
+          <small>Monedas totales</small>
+          <strong>🪙 {num(save.totalCoins)}</strong>
+        </div>
+        <div>
+          <small>Récord</small>
+          <strong>{num(save.bestScore)}</strong>
+        </div>
       </div>
     </div>
   );
