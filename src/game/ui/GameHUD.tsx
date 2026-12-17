@@ -19,6 +19,7 @@ export function GameHUD() {
 
   return (
     <div className="hud">
+      <div className="danger-glow" style={{ opacity: Math.max(0, (hud.danger - 0.5) / 0.5) }} />
       <div className="hud-top">
         <div className="hud-left">
           <div className="hud-score">{num(hud.score)}</div>

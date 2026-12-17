@@ -1570,3 +1570,11 @@ kbd {
     transform: scale(1.18);
   }
 }
+
+.danger-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(255, 30, 70, 0.42) 100%);
+  transition: opacity 0.25s linear;
+}
