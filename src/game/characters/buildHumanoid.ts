@@ -74,6 +74,8 @@ function cloth(color: string, kind: FabricKind) {
       p.sheenRoughness = 0.7;
       p.sheenColor = c.clone().lerp(new THREE.Color('#ffffff'), 0.35);
     } else if (kind === 'hair') {
+      // the strand relief is subtle: at full strength it reads as blocky bumps on small heads
+      p.normalScale.set(0.3, 0.3);
       p.anisotropy = 0.7;
       p.anisotropyRotation = Math.PI / 2;
       p.sheen = 0.4;
@@ -543,7 +545,7 @@ export function buildHumanoid(look: CharacterLook): Rig {
     const fp = mat(look.facePaint, { rough: 0.6 });
     for (const sx of [-1, 1]) {
       for (let k = 0; k < 2; k++) {
-        const st = part(GEO.rbox, fp, headS * 0.32, headS * 0.05, headS * 0.04, sx * headS * 0.55, -headS * (0.08 + k * 0.12), -headS * 0.84);
+        const st = part(GEO.rbox, fp, headS * 0.24, headS * 0.045, headS * 0.04, sx * headS * 0.47, -headS * (0.06 + k * 0.11), -headS * 0.825);
         st.rotation.y = sx * 0.5;
         st.rotation.z = sx * 0.15;
         head.add(st);
