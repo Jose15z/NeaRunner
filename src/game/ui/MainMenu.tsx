@@ -1,3 +1,4 @@
+import { num } from '../../utils/format';
 import { useGame } from '../core/GameState';
 import { Button } from '../../components/Button';
 import { AudioManager } from '../audio/AudioManager';
@@ -14,8 +15,8 @@ export function MainMenu() {
   return (
     <div className="menu" data-ui>
       <div className="menu-top">
-        <div className="pill">🪙 {save.coins.toLocaleString('es-CO')}</div>
-        <div className="pill">🏆 {save.bestScore.toLocaleString('es-CO')}</div>
+        <div className="pill">🪙 {num(save.coins)}</div>
+        <div className="pill">🏆 {num(save.bestScore)}</div>
         <div className="pill">✖{save.multiplierLevel}</div>
       </div>
 
