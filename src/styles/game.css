@@ -1315,3 +1315,12 @@ kbd {
     transition-duration: 0.01ms !important;
   }
 }
+
+.hud-score,
+.hud-chip,
+.pill,
+.stats-grid strong,
+.mission-prog,
+.shop-coins {
+  font-variant-numeric: tabular-nums;
+}
