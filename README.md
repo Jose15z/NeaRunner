@@ -20,8 +20,8 @@ npm run build    # tsc + vite build
 | Carril / ruta | A ← · D → | deslizar izq/der | cruceta o palanca ← → |
 | Saltar | W ↑ Espacio | deslizar arriba | Ⓐ / ✕ |
 | Deslizarse | S ↓ | deslizar abajo | Ⓑ / ◯ |
-| Pitazo (habilidad) | E | botón 📯 | Ⓧ / ▢ |
-| Pausa | ESC · P | botón ❚❚ | Start |
+| Pitazo (habilidad) | E | doble toque | Ⓧ / ▢ |
+| Pausa | ESC · P | tocar con dos dedos | Start |
 | Reanudar | Enter · ESC | Continuar | Start |
 | Silenciar | M | Pausa → 🔇 | — |
 

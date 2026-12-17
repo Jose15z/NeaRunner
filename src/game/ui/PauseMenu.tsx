@@ -87,7 +87,7 @@ export function ControlsHelp() {
             <td>
               <kbd>E</kbd>
             </td>
-            <td>Botón 📯</td>
+            <td>Doble toque</td>
             <td>Ⓧ</td>
           </tr>
           <tr>
@@ -95,7 +95,7 @@ export function ControlsHelp() {
             <td>
               <kbd>ESC</kbd>
             </td>
-            <td>Botón ❚❚</td>
+            <td>Tocar con dos dedos</td>
             <td>Start</td>
           </tr>
           <tr>

@@ -83,7 +83,7 @@ export function MainMenu() {
       </div>
       <div className="menu-hint">
         {touch
-          ? 'Deslice el dedo: ← → cambiar carril · ↑ saltar · ↓ deslizarse'
+          ? 'Deslice: ← → carril · ↑ saltar · ↓ deslizarse · doble toque: pitazo · dos dedos: pausa'
           : 'Teclado: ← → cambiar carril/ruta · ↑ saltar · ↓ deslizarse · E pitazo · ESC pausa · M silencio'}
       </div>
     </div>
