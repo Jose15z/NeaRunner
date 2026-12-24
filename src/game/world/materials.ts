@@ -31,7 +31,7 @@ function create() {
         ...pbr(facade),
         emissiveMap: facade?.emissiveMap ?? null,
         emissive: new THREE.Color('#ffffff'),
-        emissiveIntensity: 1.4,
+        emissiveIntensity: 0.95,
       }),
       true,
     ),

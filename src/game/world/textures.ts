@@ -248,18 +248,20 @@ function crack(L: Layers, x: number, y: number, len: number, dir: number, width:
   let px = x;
   let py = y;
   for (let i = 0; i < len; i++) {
-    a += L.rng.range(-0.5, 0.5);
-    px += Math.cos(a) * 4;
-    py += Math.sin(a) * 4;
+    // ragged steps around a steady direction: asphalt breaks, it does not curl
+    a = dir + L.rng.range(-0.95, 0.95);
+    px += Math.cos(a) * 3.2;
+    py += Math.sin(a) * 3.2;
     pts.push([px, py]);
   }
   for (const [g, style] of [
-    [L.albedo, 'rgba(20,20,20,0.75)'],
+    [L.albedo, 'rgba(20,20,20,0.6)'],
     [L.height, grey(0.18)],
   ] as const) {
     g.strokeStyle = style;
-    g.lineWidth = width;
+    g.lineWidth = width * 0.42;
     g.lineCap = 'round';
+    g.lineJoin = 'bevel';
     g.beginPath();
     pts.forEach(([qx, qy], i) => (i ? g.lineTo(qx, qy) : g.moveTo(qx, qy)));
     g.stroke();
@@ -792,8 +794,22 @@ export function facadeSet() {
       e.fillRect(0, 0, size, size);
       e.setTransform(texScale, 0, 0, texScale, 0, 0);
       for (const l of lit) {
-        e.fillStyle = l.col;
-        e.fillRect(l.x + 3, l.y + 3, l.w - 6, l.h - 6);
+        // a lit room, not a white panel: lamp glow near the ceiling, curtains and furniture below
+        const x = l.x + 3;
+        const y = l.y + 3;
+        const w = l.w - 6;
+        const h = l.h - 6;
+        const lamp = e.createRadialGradient(x + w * (0.3 + ((l.x * 7) % 40) / 100), y + h * 0.2, 2, x + w / 2, y + h * 0.35, Math.max(w, h) * 0.85);
+        lamp.addColorStop(0, l.col);
+        lamp.addColorStop(0.45, 'rgba(190,130,70,0.75)');
+        lamp.addColorStop(1, 'rgba(60,35,22,0.9)');
+        e.fillStyle = lamp;
+        e.fillRect(x, y, w, h);
+        e.fillStyle = 'rgba(25,14,10,0.6)';
+        e.fillRect(x + w * (((l.x * 3 + l.y) % 50) / 100), y + h * 0.68, w * 0.38, h * 0.32);
+        e.fillStyle = 'rgba(120,70,45,0.55)';
+        const side = (l.x + l.y) % 3;
+        if (side < 2) e.fillRect(side ? x : x + w * 0.74, y, w * 0.26, h);
       }
       set.emissiveMap = toTex(e.canvas, true);
     }
