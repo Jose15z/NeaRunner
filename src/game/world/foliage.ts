@@ -150,7 +150,7 @@ function buildTree(kind: TreeKind, seed: number, detail: number): TreeModel {
       if (p.y < 0.05) continue;
       // light follows the whole crown, the card itself is tilted at random
       const light = n.clone().multiplyScalar(0.55).add(p.clone().sub(crown).normalize().multiplyScalar(0.75)).add(new THREE.Vector3(0, 0.25, 0)).normalize();
-      const under = THREE.MathUtils.clamp(0.55 + (p.y - crown.y) / (shrub ? 0.8 : 3.2) * 0.45 + (depth - 0.85) * 0.5, 0.35, 1);
+      const under = THREE.MathUtils.clamp(0.55 + (p.y - crown.y) / (shrub ? 0.8 : 3.2) * 0.45 + (depth - 0.85) * 0.5, 0.5, 1.12);
       const face = n.clone().add(new THREE.Vector3(rng.range(-0.6, 0.6), rng.range(-0.3, 0.6), rng.range(-0.6, 0.6))).normalize();
       const start = cards.nor.length;
       const flower = kind === 'blossom' && rng.chance(0.86) ? 1 : 0;
@@ -287,7 +287,7 @@ function leafMaterial(canvas: HTMLCanvasElement) {
       // the crown normals already face outwards: do not flip them on the back of a card
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
       // light filtering through the leaves
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.07;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.16;');
   };
   return m;
 }
