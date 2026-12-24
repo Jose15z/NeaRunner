@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { rider } from '../characters/crowd';
+import { carBody } from './bodywork';
 import { GEO, mat, roundPolygon, smoothNormals } from '../world/assets';
 import { loftProfile, type LoftOpts } from '../world/loft';
 import { brushedMetal, carPaint, chrome, glass, plastic, rubber } from '../world/vehicleMaterials';
@@ -120,11 +122,27 @@ function plateMat(kind: 'private' | 'public', n: number) {
   return texMat(`plate-${kind}-${n % 8}`, tex, '#f7c600', { rough: 0.4 });
 }
 
+const TYRE = new THREE.LatheGeometry([[0.62, -0.5], [0.9, -0.52], [0.985, -0.42], [1, -0.25], [1, 0.25], [0.985, 0.42], [0.9, 0.52], [0.62, 0.5]].map(([x, y]) => new THREE.Vector2(x, y)), 36);
+/** Five-spoke alloy, unit radius, facing +y. */
+const ALLOY = (() => {
+  const s = new THREE.Shape().absarc(0, 0, 0.66, 0, Math.PI * 2);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const h = new THREE.Path();
+    h.absarc(0, 0, 0.55, a + 0.2, a + Math.PI * 0.4 - 0.2);
+    h.absarc(0, 0, 0.2, a + Math.PI * 0.4 - 0.42, a + 0.42, true);
+    h.closePath();
+    s.holes.push(h);
+  }
+  return new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 20 }).rotateX(-Math.PI / 2);
+})();
+
 function wheel(g: THREE.Object3D, x: number, y: number, z: number, r: number, width: number, hubColor = '#b9bec4') {
-  const tire = add(g, GEO.cyl, rubber(true), [x, y, z], [r, width, r], [0, 0, Math.PI / 2]);
-  tire.castShadow = true;
-  add(g, GEO.cyl, brushedMetal(hubColor, 0.8), [x + Math.sign(x) * (width / 2 + 0.005), y, z], [r * 0.6, 0.02, r * 0.6], [0, 0, Math.PI / 2]);
-  add(g, GEO.cylLow, TRIM(), [x + Math.sign(x) * (width / 2 + 0.012), y, z], [r * 0.18, 0.02, r * 0.18], [0, 0, Math.PI / 2]);
+  const out = Math.sign(x) || 1;
+  const turn: [number, number, number] = [0, 0, (-out * Math.PI) / 2];
+  add(g, TYRE, rubber(), [x, y, z], [r, width, r], turn).castShadow = true;
+  add(g, GEO.cyl, mat('#141516', { rough: 0.7 }), [x + out * width * 0.12, y, z], [r * 0.63, width * 0.5, r * 0.63], turn);
+  add(g, ALLOY, brushedMetal(hubColor, 0.7), [x + out * width * 0.38, y, z], [r, r, r], turn);
 }
 
 // ── cars ───────────────────────────────────────────────────────────────────────
@@ -132,77 +150,17 @@ function wheel(g: THREE.Object3D, x: number, y: number, z: number, r: number, wi
 /** Compact 5-door hatchback, the typical Medellín taxi/private car silhouette. Front faces -z. */
 export function buildCar(w: number, d: number, color: string, taxi: boolean, variant: number) {
   const g = new THREE.Group();
-  const L = d;
-  const z = (t: number) => t * L;
-  // lower body: hood, doors, short rear overhang
-  const body = profile(
-    'car-body',
-    [
-      [z(-0.5), 0.28],
-      [z(0.5), 0.28],
-      [z(0.5), 0.86],
-      [z(0.47), 0.95],
-      [z(-0.16), 0.92],
-      [z(-0.42), 0.8],
-      [z(-0.5), 0.64],
-    ],
-    w,
-    0.06,
-    { squircle: 5, tumble: 0.1, tuck: 0.04, planTaper: 0.14, endRound: 0.12 },
-  );
-  add(g, body, paint(color), [0, 0, 0]);
-  // greenhouse: windscreen, side glass, steep hatch
-  const glass = profile(
-    'car-glass',
-    [
-      [z(-0.15), 0.9],
-      [z(0.46), 0.93],
-      [z(0.41), 1.39],
-      [z(0.03), 1.42],
-    ],
-    w * 0.88,
-    0.03,
-    { squircle: 4, tumble: 0.3, tuck: 0, planTaper: 0.1, endRound: 0.15 },
-  );
-  add(g, glass, GLASS(), [0, 0, 0]);
-  // painted roof skin sitting on the glasshouse (the pillars are blacked out, as on modern cars)
-  const roof = profile(
-    'car-roof',
-    [
-      [z(0.0), 1.3],
-      [z(0.37), 1.31],
-      [z(0.33), 1.41],
-      [z(0.04), 1.42],
-    ],
-    w * 0.7,
-    0.02,
-    { squircle: 4, tumble: 0.15, tuck: 0, planTaper: 0.12, endRound: 0.2 },
-  );
-  add(g, roof, paint(color), [0, 0.012, 0]);
+  const z = (t: number) => t * d;
+  g.add(carBody(w, d, color, taxi));
   for (const sx of [-1, 1]) {
-    // side mirror
-    add(g, GEO.rbox, paint(color), [sx * (w / 2 + 0.07), 1.0, z(-0.12)], [0.14, 0.1, 0.16]);
-    // black wheel arches and side skirt
-    for (const t of [-0.31, 0.31]) add(g, GEO.cyl, TRIM(), [sx * (w / 2 - 0.02), 0.36, z(t)], [0.4, 0.06, 0.4], [0, 0, Math.PI / 2]);
-    add(g, GEO.rbox, TRIM(), [sx * (w / 2 - 0.01), 0.32, 0], [0.04, 0.1, L * 0.38]);
-    // door handles + door seams
-    for (const t of [-0.05, 0.25]) add(g, GEO.rbox, CHROME(), [sx * (w / 2 + 0.005), 0.82, z(t)], [0.02, 0.04, 0.16]);
-    add(g, GEO.rbox, TRIM(), [sx * (w / 2 + 0.003), 0.62, z(0.05)], [0.01, 0.6, 0.015]);
+    // mirrors on short stalks
+    add(g, GEO.sphere, paint(color), [sx * (w / 2 + 0.06), 1.03, z(-0.165)], [0.11, 0.075, 0.07]);
+    add(g, GEO.rbox, TRIM(), [sx * (w / 2 - 0.03), 0.985, z(-0.16)], [0.12, 0.03, 0.05]);
   }
-  // bumpers, grille, lights
-  add(g, GEO.rbox, TRIM(), [0, 0.4, z(-0.5) + 0.07], [w * 0.88, 0.2, 0.16]);
-  add(g, GEO.rbox, TRIM(), [0, 0.42, z(0.5) - 0.07], [w * 0.88, 0.2, 0.16]);
-  add(g, GEO.rbox, mat('#0c0c0d', { rough: 0.4 }), [0, 0.6, z(-0.5) + 0.01], [w * 0.42, 0.14, 0.04]);
-  for (const sx of [-1, 1]) {
-    add(g, GEO.rbox, HEAD(), [sx * w * 0.34, 0.7, z(-0.48)], [0.36, 0.13, 0.08], [0.4, 0, 0]);
-    add(g, GEO.rbox, TAIL(), [sx * w * 0.4, 0.9, z(0.495)], [0.18, 0.26, 0.05]);
-  }
-  // plates
   const plate = plateMat(taxi ? 'public' : 'private', variant);
-  add(g, GEO.rbox, plate, [0, 0.42, z(-0.5) - 0.015], [0.42, 0.14, 0.01]);
-  add(g, GEO.rbox, plate, [0, 0.6, z(0.5) - 0.035], [0.42, 0.14, 0.01], [0, Math.PI, 0]);
+  add(g, GEO.rbox, plate, [0, 0.43, z(-0.5) - 0.012], [0.42, 0.14, 0.012]);
+  add(g, GEO.rbox, plate, [0, 0.7, z(0.5) + 0.004], [0.42, 0.14, 0.012], [0, Math.PI, 0]);
   if (taxi) {
-    // roof sign and the black/white checker strip along the doors
     const sign = canvasTexture('taxi-sign', 256, 64, (c) => {
       c.fillStyle = '#fefefe';
       c.fillRect(0, 0, 256, 64);
@@ -211,20 +169,8 @@ export function buildCar(w: number, d: number, color: string, taxi: boolean, var
       c.textAlign = 'center';
       c.fillText('TAXI', 128, 50);
     });
-    add(g, GEO.rbox, texMat('taxi-sign', sign, '#ffffff', { emissive: true }), [0, 1.56, z(0.2)], [0.6, 0.18, 0.24]);
-    const checker = canvasTexture('taxi-checker', 256, 16, (c) => {
-      for (let i = 0; i < 32; i++) {
-        for (let j = 0; j < 2; j++) {
-          c.fillStyle = (i + j) % 2 ? '#111' : '#fff';
-          c.fillRect(i * 8, j * 8, 8, 8);
-        }
-      }
-    });
-    const cm = texMat('taxi-checker', checker, '#111', { rough: 0.4 });
-    for (const sx of [-1, 1]) add(g, GEO.rbox, cm, [sx * (w / 2 + 0.006), 0.7, z(0.05)], [0.01, 0.07, L * 0.62]);
-    // company number on the door
-    add(g, GEO.rbox, mat('#111'), [w / 2 + 0.008, 0.55, z(-0.05)], [0.01, 0.1, 0.36]);
-    add(g, GEO.rbox, mat('#111'), [-w / 2 - 0.008, 0.55, z(-0.05)], [0.01, 0.1, 0.36]);
+    add(g, GEO.rbox, texMat('taxi-sign', sign, '#ffffff', { emissive: true }), [0, 1.58, z(0.06)], [0.56, 0.15, 0.16]);
+    add(g, GEO.rbox, TRIM(), [0, 1.5, z(0.06)], [0.64, 0.03, 0.2]);
   }
   for (const sx of [-1, 1]) for (const t of [-0.31, 0.31]) wheel(g, sx * (w / 2 - 0.1), 0.32, z(t), 0.32, 0.22);
   return g;
@@ -507,39 +453,104 @@ function vestTexture(v: number) {
 export function buildMoto(v: number) {
   const g = new THREE.Group();
   const col = ['#c1121f', '#111827', '#1d4ed8', '#e5e7eb'][v % 4];
-  // wheels with spokes look: tyre torus + hub disc
-  for (const z of [-0.62, 0.62]) {
-    add(g, GEO.wheel, RUBBER(), [0, 0.34, z], [1, 1, 1.2], [0, Math.PI / 2, 0]);
-    add(g, GEO.cyl, CHROME(), [0, 0.34, z], [0.24, 0.04, 0.24], [0, 0, Math.PI / 2]);
-    add(g, GEO.cylLow, TRIM(), [0, 0.34, z], [0.06, 0.16, 0.06], [0, 0, Math.PI / 2]);
+  for (const z of [-0.64, 0.6]) {
+    add(g, MOTO_TYRE, RUBBER(), [0, 0.31, z], [1, 1, 1], [0, Math.PI / 2, 0]);
+    add(g, ALLOY, brushedMetal('#33363b', 0.6), [0.03, 0.31, z], [0.37, 0.37, 0.37], [0, 0, -Math.PI / 2]);
+    add(g, ALLOY, brushedMetal('#33363b', 0.6), [-0.03, 0.31, z], [0.37, 0.37, 0.37], [0, 0, Math.PI / 2]);
   }
-  // frame, engine, tank, seat, fenders
-  add(g, GEO.rbox, mat('#2a2a2a', { rough: 0.5, metal: 0.4 }), [0, 0.5, 0.05], [0.26, 0.32, 0.5]); // engine
-  add(g, GEO.cylLow, CHROME(), [0.14, 0.38, 0.35], [0.05, 0.75, 0.05], [Math.PI / 2 - 0.15, 0, 0]); // exhaust
-  add(g, GEO.rbox, paint(col), [0, 0.88, -0.12], [0.3, 0.22, 0.5], [0.12, 0, 0]); // tank
-  add(g, GEO.rbox, mat('#111', { rough: 0.8 }), [0, 0.9, 0.35], [0.26, 0.1, 0.6]); // seat
-  add(g, GEO.rbox, paint(col), [0, 0.78, 0.6], [0.24, 0.12, 0.45]); // tail
-  add(g, GEO.rbox, paint(col), [0, 0.66, -0.66], [0.16, 0.05, 0.4]); // front fender
-  add(g, GEO.cylLow, CHROME(), [0, 0.7, -0.52], [0.04, 0.8, 0.04], [0.35, 0, 0]); // fork
-  add(g, GEO.rbox, TRIM(), [0, 1.08, -0.4], [0.7, 0.04, 0.04]); // handlebar
-  add(g, GEO.cyl, HEAD(), [0, 0.98, -0.52], [0.09, 0.08, 0.09], [Math.PI / 2, 0, 0]);
-  add(g, GEO.rbox, TAIL(), [0, 0.86, 0.86], [0.12, 0.06, 0.03]);
-  add(g, GEO.rbox, plateMat('private', v + 5), [0, 0.72, 0.88], [0.22, 0.12, 0.01], [0, Math.PI, 0]);
-  // rider
-  const jeans = mat('#2c4a73', { rough: 0.9 });
+  const body = (key: string, pts: [number, number][], width: number, o: LoftOpts = {}) => add(g, profile(`work-${key}`, pts, width, 0.02, { squircle: 3, tumble: 0.22, tuck: 0.2, endRound: 0.22, planTaper: 0.3, ...o }), paint(col), [0, 0, 0]);
+  body('tank', [[-0.4, 0.8], [-0.36, 0.97], [-0.12, 1.0], [0.06, 0.9], [0.06, 0.78]], 0.32);
+  body('tail', [[0.28, 0.72], [0.3, 0.84], [0.8, 0.94], [0.86, 0.9], [0.6, 0.74]], 0.2);
+  body('fender', [[-0.95, 0.56], [-0.8, 0.66], [-0.62, 0.68], [-0.48, 0.62], [-0.62, 0.64], [-0.8, 0.62]], 0.15);
+  add(g, profile('work-seat', [[0.0, 0.82], [0.04, 0.9], [0.3, 0.88], [0.74, 0.96], [0.76, 0.9], [0.3, 0.8]], 0.27, 0.02, { squircle: 3, tumble: 0.2, tuck: 0.1, endRound: 0.2, planTaper: 0.3 }), plastic('#141414', 0.9), [0, 0, 0]);
+  // engine: crankcase, finned barrel and exhaust
+  const alloy = brushedMetal('#8f9499', 0.6);
+  add(g, GEO.rbox, alloy, [0, 0.4, 0.02], [0.24, 0.2, 0.36]);
+  for (let i = 0; i < 6; i++) add(g, GEO.rbox, brushedMetal('#5b5f64', 0.7), [0, 0.52 + i * 0.035, -0.09 - i * 0.01], [0.2, 0.014, 0.2]);
+  add(g, GEO.cyl, alloy, [0.13, 0.4, 0.06], [0.1, 0.04, 0.1], [0, 0, Math.PI / 2]);
+  const steel = brushedMetal('#3a3d41', 0.6);
+  add(g, GEO.capsule, CHROME(), [0.16, 0.37, 0.52], [0.045, 0.16, 0.045], [Math.PI / 2 - 0.16, 0, 0]);
+  add(g, GEO.cylLow, CHROME(), [0.14, 0.31, 0.14], [0.022, 0.5, 0.022], [Math.PI / 2, 0, 0]);
   for (const sx of [-1, 1]) {
-    add(g, GEO.capsule, jeans, [sx * 0.15, 0.95, 0.12], [0.08, 0.22, 0.08], [Math.PI / 2 - 0.2, 0, 0]);
-    add(g, GEO.capsule, jeans, [sx * 0.18, 0.62, -0.08], [0.07, 0.2, 0.07], [0.25, 0, 0]);
-    add(g, GEO.rbox, mat('#f2f2f2', { rough: 0.7 }), [sx * 0.18, 0.4, -0.15], [0.1, 0.08, 0.22]);
+    add(g, GEO.cylLow, CHROME(), [sx * 0.085, 0.64, -0.53], [0.02, 0.72, 0.02], [0.32, 0, 0]); // fork
+    add(g, GEO.cylLow, steel, [sx * 0.09, 0.34, 0.4], [0.02, 0.46, 0.02], [Math.PI / 2, 0, 0]); // swingarm
+    add(g, GEO.cylLow, CHROME(), [sx * 0.12, 0.56, 0.53], [0.022, 0.42, 0.022], [-0.25, 0, 0]); // shock
+    add(g, GEO.cylLow, TRIM(), [sx * 0.33, 1.0, -0.3], [0.02, 0.13, 0.02], [0, 0, Math.PI / 2]); // grips
+    add(g, GEO.cylLow, TRIM(), [sx * 0.27, 1.1, -0.34], [0.006, 0.2, 0.006], [0, 0, sx * -0.3]);
+    add(g, GEO.sphere, TRIM(), [sx * 0.31, 1.21, -0.34], [0.065, 0.045, 0.014]); // mirrors
+    add(g, GEO.sphereLow, mat('#ff9d2e', { emissive: '#ff8a00', emissiveIntensity: 0.5 }), [sx * 0.15, 0.86, 0.78], [0.03, 0.02, 0.035]);
+    add(g, GEO.rbox, steel, [sx * 0.2, 0.33, -0.12], [0.14, 0.025, 0.05]); // pegs
   }
-  const vest = texMat(`vest-${v % 4}`, vestTexture(v), '#d7f20f', { rough: 0.7 });
-  add(g, GEO.capsule, mat('#334155', { rough: 0.9 }), [0, 1.3, 0.12], [0.2, 0.26, 0.15], [-0.25, 0, 0]);
-  add(g, GEO.rbox, vest, [0, 1.32, 0.27], [0.36, 0.42, 0.02], [-0.25, 0, 0]); // vest back with the plate number
-  add(g, GEO.rbox, vest, [0, 1.32, -0.02], [0.36, 0.42, 0.02], [-0.25, Math.PI, 0]);
-  for (const sx of [-1, 1]) add(g, GEO.capsule, mat('#334155', { rough: 0.9 }), [sx * 0.24, 1.25, -0.15], [0.06, 0.22, 0.06], [1.1, 0, 0]);
-  // helmet with visor
-  const helmet = ['#facc15', '#f8fafc', '#ef4444', '#111827'][v % 4];
-  add(g, GEO.sphere, mat(helmet, { rough: 0.15, metal: 0.2 }), [0, 1.68, 0.02], [0.17, 0.18, 0.2]);
-  add(g, GEO.sphere, GLASS(), [0, 1.66, -0.1], [0.13, 0.08, 0.1]);
+  add(g, GEO.cylLow, CHROME(), [0, 1.0, -0.36], [0.014, 0.6, 0.014], [0, 0, Math.PI / 2]);
+  add(g, GEO.sphere, paint(col), [0, 0.92, -0.52], [0.13, 0.12, 0.12]);
+  add(g, GEO.cyl, HEAD(), [0, 0.92, -0.61], [0.09, 0.05, 0.09], [Math.PI / 2, 0, 0]);
+  add(g, GEO.rbox, TAIL(), [0, 0.9, 0.87], [0.13, 0.06, 0.03]);
+  add(g, GEO.rbox, plateMat('private', v + 5), [0, 0.72, 0.86], [0.22, 0.13, 0.01], [-0.2, Math.PI, 0]);
+  const who = rider(v % 2 ? 'moto2' : 'moto1');
+  who.position.set(0, 0.95, 0.16);
+  g.add(who);
+  // the plate number on the back of the vest, as the law asks
+  add(who, VEST_BACK, texMat(`vest-${v % 4}`, vestTexture(v), '#d7f20f', { rough: 0.7 }), [0, 0.33, 0.115], [0.3, 0.3, 1], [-0.12, 0, 0]);
   return g;
 }
+
+/** Public bicycle of the city's free system, with somebody riding it. */
+export function buildBicycle(v: number) {
+  const g = new THREE.Group();
+  const frame = paint(v % 2 ? '#1f9d63' : '#f07a1a');
+  const V = (y: number, z: number, x = 0) => new THREE.Vector3(x, y, z);
+  const bar = (a: THREE.Vector3, b: THREE.Vector3, r: number, m: THREE.Material) => {
+    const d = b.clone().sub(a);
+    const t = add(g, GEO.cylLow, m, [0, 0, 0], [r, d.length(), r]);
+    t.position.copy(a).addScaledVector(d, 0.5);
+    t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    return t;
+  };
+  const head = V(0.86, -0.42);
+  const crank = V(0.3, 0.06);
+  const saddle = V(0.98, 0.24);
+  for (const z of [-0.55, 0.55]) {
+    add(g, BIKE_TYRE, RUBBER(), [0, 0.34, z], [1, 1, 1], [0, Math.PI / 2, 0]);
+    add(g, BIKE_RIM, CHROME(), [0, 0.34, z], [1, 1, 1], [0, Math.PI / 2, 0]);
+    for (let i = 0; i < 9; i++) add(g, GEO.cylLow, CHROME(), [0, 0.34, z], [0.0025, 0.62, 0.0025], [(i / 9) * Math.PI, 0, 0]).castShadow = false;
+    // mudguard
+    add(g, BIKE_GUARD, frame, [0, 0.34, z], [1, 1, 1], [0, Math.PI / 2, 0]);
+  }
+  bar(head, crank, 0.03, frame);
+  bar(V(0.7, -0.4), V(0.5, 0.12), 0.024, frame);
+  bar(crank, saddle, 0.02, frame);
+  for (const x of [-0.045, 0.045]) {
+    bar(V(0.34, 0.55, x), V(0.3, 0.06, x), 0.012, frame);
+    bar(V(0.34, 0.55, x), V(0.72, 0.18, x), 0.012, frame);
+    bar(V(0.34, -0.55, x), V(0.78, -0.44, x), 0.014, frame);
+  }
+  bar(head, V(1.12, -0.36), 0.016, CHROME());
+  bar(V(1.14, -0.33, -0.28), V(1.14, -0.33, 0.28), 0.013, CHROME());
+  for (const sx of [-1, 1]) {
+    bar(V(1.14, -0.33, sx * 0.27), V(1.12, -0.24, sx * 0.3), 0.017, TRIM());
+    add(g, GEO.rbox, TRIM(), [sx * 0.13, sx < 0 ? 0.13 : 0.46, sx < 0 ? 0.02 : 0.0], [0.09, 0.02, 0.08]);
+  }
+  add(g, GEO.cyl, TRIM(), [0.05, 0.3, 0.06], [0.09, 0.012, 0.09], [0, 0, Math.PI / 2]);
+  add(g, profile('bike-saddle', [[0.02, 0.95], [0.04, 1.0], [0.3, 1.02], [0.34, 0.97]], 0.19, 0.02, { squircle: 2.6, tumble: 0.2, tuck: 0.4, endRound: 0.3, planTaper: 0.5 }), plastic('#17181a', 0.8), [0, 0, 0]);
+  // front basket
+  for (let k = 0; k < 4; k++) add(g, GEO.rbox, frame, [0, 0.86 + k * 0.06, -0.62], [0.34, 0.012, 0.24]).castShadow = k === 3;
+  for (const x of [-0.16, -0.05, 0.05, 0.16]) for (const z of [-0.73, -0.51]) add(g, GEO.cylLow, frame, [x, 0.95, z], [0.006, 0.2, 0.006]);
+  add(g, GEO.sphereLow, HEAD(), [0, 0.82, -0.78], [0.04, 0.03, 0.03]);
+  add(g, GEO.sphereLow, TAIL(), [0, 0.74, 0.86], [0.035, 0.025, 0.02]);
+  const who = rider(v % 2 ? 'bici1' : 'bici2');
+  who.position.set(0, 1.06, 0.18);
+  g.add(who);
+  return g;
+}
+/** Slightly curved patch that wraps the back. */
+const VEST_BACK = (() => {
+  const g = new THREE.PlaneGeometry(1, 1, 8, 1);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, 0.06 - p.getX(i) ** 2 * 0.24);
+  g.computeVertexNormals();
+  return g;
+})();
+const MOTO_TYRE = new THREE.TorusGeometry(0.255, 0.055, 14, 40);
+const BIKE_TYRE = new THREE.TorusGeometry(0.32, 0.02, 10, 40);
+const BIKE_RIM = new THREE.TorusGeometry(0.298, 0.01, 8, 40);
+const BIKE_GUARD = new THREE.CylinderGeometry(0.36, 0.36, 0.055, 24, 1, true, -0.6, 2.4).rotateX(Math.PI / 2);
