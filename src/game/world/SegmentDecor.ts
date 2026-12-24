@@ -6,6 +6,8 @@ import { GEO } from './assets';
 import { facadeAtlasOffset, type FacadeStyle } from './textures';
 import { MeshBuilder, buildStrip, buildWall } from './MeshBuilder';
 import { makeFrame, type TrackSegment } from './TrackSegment';
+import { PEOPLE, type Bystander } from '../characters/crowd';
+import { mergeFoliage, treeModel, TREE_VARIANTS, type TreeKind, type TreePlacement } from './foliage';
 
 export interface DecorGeometry {
   road: THREE.BufferGeometry;
@@ -17,6 +19,11 @@ export interface DecorGeometry {
   graffiti: THREE.BufferGeometry | null;
   props: THREE.BufferGeometry | null; // vertex coloured plain
   glow: THREE.BufferGeometry | null; // emissive (lamps, neon)
+  /** leaf cards: broad-leaved crowns and palm fronds */
+  leaves: THREE.BufferGeometry | null;
+  fronds: THREE.BufferGeometry | null;
+  /** passers-by, vendors and neighbours on the sidewalks */
+  people: Bystander[];
   /** anchors for animated things (metro trains on viaduct, cable cabins) */
   viaduct: { x: number; y: number } | null;
   cableLine: { x: number; y: number } | null;
@@ -30,6 +37,13 @@ const CURB = 0.18;
 const frame = makeFrame();
 
 const GUAYACAN = ['#ffd21f', '#ff8fc7', '#f9e04c', '#ff6fb1'];
+const LEAF = ['#5f8f3a', '#4f7f35', '#6f9a3f', '#3f7031'];
+const PALM = ['#5d8a3c', '#4f7d38', '#739a46'];
+
+/** Plants a tree at (s, x) of the segment. */
+/** Puts somebody at (s, x); by default facing the road. */
+type Greeter = (s: number, x: number, yaw?: number) => void;
+type Planter = (kind: TreeKind, s: number, x: number, scale: number, color: string) => void;
 const NEON = ['#ff2e88', '#25f4ee', '#ffe600', '#9b5cff', '#3dff7a'];
 
 function shade(hex: string, k: number) {
@@ -56,6 +70,23 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
   const graffiti = new MeshBuilder();
   const props = new MeshBuilder();
   const glow = new MeshBuilder();
+  const trees: TreePlacement[] = [];
+  const people: Bystander[] = [];
+  // x < 0 is the left sidewalk: people look at the street, walk along it or chat
+  const person: Greeter = (s, x, yaw) => {
+    seg.sample(s, frame);
+    const toRoad = x < 0 ? -Math.PI / 2 : Math.PI / 2;
+    people.push({ who: rng.int(0, PEOPLE - 1), x: frame.x + frame.rx * x, y: frame.y + CURB, z: frame.z + frame.rz * x, yaw: frame.heading + (yaw ?? toRoad + rng.range(-0.7, 0.7)), scale: rng.range(0.95, 1.03) });
+  };
+  const plant: Planter = (kind, s, x, scale, color) => {
+    const variant = rng.int(0, TREE_VARIANTS - 1);
+    const yaw = rng.range(0, Math.PI * 2);
+    seg.sample(s, frame);
+    trees.push({ kind, variant, x: frame.x + frame.rx * x, y: frame.y + CURB, z: frame.z + frame.rz * x, yaw, scale, color });
+    const wood = treeModel(kind, variant, quality).wood;
+    // MeshBuilder works in world space with the same yaw, so trunk and crown stay together
+    if (wood) props.add(wood, [frame.x + frame.rx * x, frame.y + CURB, frame.z + frame.rz * x], yaw, [scale, scale, scale], kind === 'palm' ? '#9a8a74' : '#7a6248');
+  };
 
   const elevated = seg.start.y > 0.4 || seg.start.y + seg.rise > 0.4;
   const isTurn = seg.kind === 'turn';
@@ -198,7 +229,7 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
         s += width + rng.range(0.3, 1.5);
       }
     }
-    sidewalkProps(props, glow, graffiti, seg, rng, zone, density);
+    sidewalkProps(props, glow, graffiti, seg, rng, zone, density, plant, person);
   }
 
   // metro viaduct in the Metro zone (elevated line beside the road, like Medellín's Line A)
@@ -232,7 +263,11 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
     }
   }
 
+  const crowns = mergeFoliage(trees, quality);
   return {
+    leaves: crowns.spray,
+    fronds: crowns.frond,
+    people,
     road,
     roadKind,
     sidewalk: side.build(),
@@ -371,7 +406,7 @@ function hillsideHouses(
   }
 }
 
-function sidewalkProps(props: MeshBuilder, glow: MeshBuilder, graffiti: MeshBuilder, seg: TrackSegment, rng: Random, zone: ZoneDef, density: number) {
+function sidewalkProps(props: MeshBuilder, glow: MeshBuilder, graffiti: MeshBuilder, seg: TrackSegment, rng: Random, zone: ZoneDef, density: number, plant: Planter, person: Greeter) {
   const L = seg.length;
   const z = zone.id;
   const step = 11 / density;
@@ -394,23 +429,22 @@ function sidewalkProps(props: MeshBuilder, glow: MeshBuilder, graffiti: MeshBuil
         }
         if (sgn === 1) lastPost = s;
       } else if (r < 0.6) {
-        // guayacán tree (yellow or pink blossoms) or a palm in El Poblado
+        // street trees in their planting square: guayacanes in bloom, leafy ones, palms in El Poblado
         const tx = sgn * (EDGE - 0.9);
-        props.addLocal(seg, GEO.cylLow, s, tx, CURB + 1.4, [0.16, 2.8, 0.16], '#6b4a2b');
-        if (z === 'poblado') {
-          for (let k = 0; k < 5; k++) props.addLocal(seg, GEO.box, s, tx, CURB + 3.6, [0.25, 0.06, 2.4], '#2e7d32', { yaw: (k * Math.PI) / 5, rotX: 0.35 });
-        } else {
-          const c = rng.chance(0.55) ? rng.pick(GUAYACAN) : '#4caf50';
-          props.addLocal(seg, GEO.sphereLow, s, tx, CURB + 3.6, [1.6, 1.3, 1.6], c);
-          props.addLocal(seg, GEO.sphereLow, s + 0.7, tx - sgn * 0.4, CURB + 4.2, [1.0, 0.9, 1.0], c);
+        props.addLocal(seg, GEO.box, s, tx, CURB + 0.01, [1.1, 0.03, 1.1], '#5a4632');
+        if (z === 'poblado' && rng.chance(0.6)) plant('palm', s, tx, rng.range(0.9, 1.15), rng.pick(PALM));
+        else {
+          const bloom = rng.chance(0.4);
+          plant(bloom ? 'blossom' : 'leafy', s, tx, rng.range(0.9, 1.2), rng.pick(bloom ? GUAYACAN : LEAF));
         }
+        if (rng.chance(0.5)) plant('shrub', s + 0.5, tx, rng.range(0.6, 0.9), rng.pick(LEAF));
       } else if (r < 0.75 && (z === 'centro' || z === 'tranvia')) {
         // street vendor: umbrella + cart
         const vx = sgn * (EDGE - 1.2);
         props.addLocal(seg, GEO.box, s, vx, CURB + 0.5, [1.0, 1.0, 1.6], '#c0392b');
         props.addLocal(seg, GEO.cylLow, s, vx, CURB + 1.6, [0.04, 2.2, 0.04], '#444');
         props.addLocal(seg, GEO.cone, s, vx, CURB + 2.7, [1.3, 0.5, 1.3], rng.pick(['#ffd23f', '#ff5d8f', '#3ec1d3', '#ffffff']));
-        person(props, seg, s + 1.1, vx, rng);
+        person(s + 1.3, vx);
       } else if (r < 0.85 && (z === 'poblado' || z === 'tranvia')) {
         // café tables with parasols
         const cx = sgn * (EDGE - 1.2);
@@ -418,7 +452,14 @@ function sidewalkProps(props: MeshBuilder, glow: MeshBuilder, graffiti: MeshBuil
         props.addLocal(seg, GEO.cylLow, s, cx, CURB + 1.2, [0.04, 2.2, 0.04], '#444');
         props.addLocal(seg, GEO.cone, s, cx, CURB + 2.3, [1.1, 0.4, 1.1], rng.pick(NEON));
       } else if (r < (z === 'comuna13' ? 0.78 : 0.92)) {
-        person(props, seg, s, sgn * (EDGE - rng.range(0.6, 2.2)), rng);
+        const px = sgn * (EDGE - rng.range(0.6, 1.9));
+        const mood = rng.next();
+        if (mood < 0.45) person(s, px, rng.chance(0.5) ? 0 : Math.PI); // on their way
+        else if (mood < 0.7) {
+          // two neighbours chatting
+          person(s, px, Math.PI + rng.range(-0.3, 0.3));
+          person(s + 1.0, px + rng.range(-0.15, 0.15), rng.range(-0.3, 0.3));
+        } else person(s, px);
       } else if (z === 'comuna13') {
         // painted wall segment with graffiti
         graffiti.addLocal(seg, GEO.box, s, sgn * (EDGE - 0.15), CURB + 1.2, [0.2, 2.4, 6], '#ffffff', { uvScale: [1, 1] });
@@ -445,14 +486,6 @@ function sidewalkProps(props: MeshBuilder, glow: MeshBuilder, graffiti: MeshBuil
       for (const d of [-1.2, 1.2]) props.addLocal(seg, GEO.cylLow, s, ex + d, 1.9 + k * 1.2, [0.06, 2.6, 0.06], '#555');
     }
   }
-}
-
-function person(props: MeshBuilder, seg: TrackSegment, s: number, x: number, rng: Random) {
-  const skin = rng.pick(['#8d5a3b', '#c68a5e', '#e0b08a', '#a8704a']);
-  const shirt = rng.pick(['#e74c3c', '#3498db', '#f1c40f', '#2ecc71', '#9b59b6', '#ffffff', '#ff7aa2']);
-  props.addLocal(seg, GEO.capsule, s, x, CURB + 0.55, [0.16, 0.5, 0.14], rng.pick(['#2c3e50', '#34495e', '#1e3a8a']));
-  props.addLocal(seg, GEO.capsule, s, x, CURB + 1.2, [0.22, 0.32, 0.17], shirt);
-  props.addLocal(seg, GEO.sphereLow, s, x, CURB + 1.72, [0.17, 0.19, 0.17], skin);
 }
 
 function statue(props: MeshBuilder, seg: TrackSegment, s: number, x: number, rng: Random) {

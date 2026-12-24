@@ -1,8 +1,10 @@
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { buildDecor } from './SegmentDecor';
 import { roadMaterial, worldMaterials } from './materials';
+import { crowdMaterial, loadCrowd, mergeCrowd, type Bystander } from '../characters/crowd';
+import { foliageMaterials } from './foliage';
 import { makeFrame, type TrackSegment } from './TrackSegment';
 import { ZONES } from '../data/levels';
 import { buildObstacleModel } from '../obstacles/ObstacleModels';
@@ -29,6 +31,8 @@ export const SegmentView = memo(function SegmentView({ seg, quality }: { seg: Tr
       decor.graffiti?.dispose();
       decor.props?.dispose();
       decor.glow?.dispose();
+      decor.leaves?.dispose();
+      decor.fronds?.dispose();
     },
     [decor],
   );
@@ -44,6 +48,9 @@ export const SegmentView = memo(function SegmentView({ seg, quality }: { seg: Tr
       {decor.graffiti && <mesh geometry={decor.graffiti} material={mats.graffiti} />}
       {decor.props && <mesh geometry={decor.props} material={mats.props} castShadow={shadows} receiveShadow />}
       {decor.glow && <mesh geometry={decor.glow} material={mats.glow} />}
+      {decor.leaves && <mesh geometry={decor.leaves} material={foliageMaterials().spray} castShadow={shadows} receiveShadow />}
+      {decor.fronds && <mesh geometry={decor.fronds} material={foliageMaterials().frond} castShadow={shadows} receiveShadow />}
+      {decor.people.length > 0 && <Crowd people={decor.people} shadows={shadows} />}
       {decor.water && <Water seg={seg} />}
       <SegmentObstacles seg={seg} shadows={shadows} />
       <CoinField seg={seg} />
@@ -55,6 +62,26 @@ export const SegmentView = memo(function SegmentView({ seg, quality }: { seg: Tr
     </group>
   );
 });
+
+/** Everybody on the sidewalks of the segment in one draw call. */
+function Crowd({ people, shadows }: { people: Bystander[]; shadows: boolean }) {
+  const [geo, setGeo] = useState<THREE.BufferGeometry | null>(null);
+  useEffect(() => {
+    let live = true;
+    let g: THREE.BufferGeometry | null = null;
+    loadCrowd().then(
+      (all) => {
+        if (live) setGeo((g = mergeCrowd(all, people)));
+      },
+      () => {}, // empty sidewalks are fine if the file does not arrive
+    );
+    return () => {
+      live = false;
+      g?.dispose();
+    };
+  }, [people]);
+  return geo && <mesh geometry={geo} material={crowdMaterial()} castShadow={shadows} receiveShadow />;
+}
 
 function Water({ seg }: { seg: TrackSegment }) {
   const pos = useMemo(() => {
@@ -120,7 +147,13 @@ function SegmentObstacles({ seg, shadows }: { seg: TrackSegment; shadows: boolea
         if (k >= 1) model.visible = false;
       }
       if (model.userData.wag) model.userData.wag.rotation.z = Math.sin(t * 14) * 0.6;
-      if (model.userData.dance) model.userData.dance.rotation.z = 1.2 + Math.sin(t * 8) * 0.6;
+      if (model.userData.dance) {
+        // sways and hops to the beat
+        const d = model.userData.dance as THREE.Object3D;
+        d.rotation.z = Math.sin(t * 5) * 0.07;
+        d.rotation.y = Math.PI + Math.sin(t * 2.5) * 0.5;
+        d.position.y = Math.abs(Math.sin(t * 5)) * 0.06;
+      }
       if (model.userData.sparks) {
         const s = model.userData.sparks as THREE.Mesh;
         s.visible = Math.sin(t * 23 + o.s) > 0.3;
