@@ -221,7 +221,8 @@ def drape(p, v, bones, order):
     return w
 
 
-def build(cid, spec):
+def assemble(spec):
+    """All the parts of a dressed person: ([(slot, attributes, triangles, morphs)], skeleton info)."""
     race = spec['body'].get('race', (0.4, 0.3, 0.3))
     v = mh.shape(**spec['body'])
     ground = mh.joint_pos(v, mh.rig()[0]['Root']['head'])[1]
@@ -343,7 +344,11 @@ def build(cid, spec):
             n = normals(p, [q for q, _ in f])
             meshes.append((f'{tag}~{slot}', *pack_mesh(p, n, u, f, w, u)))
 
-    # ---- glb
+    return meshes, (v, body, bones, local, ibm, order)
+
+
+def build(cid, spec):
+    meshes, (v, body, bones, local, ibm, order) = assemble(spec)
     b = Glb()
     nodes = [{'name': game_name(n), 'translation': [round(float(x), 5) for x in local[i]]} for i, n in enumerate(order)]
     for i, n in enumerate(order):
