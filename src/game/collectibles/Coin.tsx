@@ -2,12 +2,11 @@ import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { engine } from '../core/GameState';
-import { GEO, mat } from '../world/assets';
+import { coinGeometry, coinMaterial } from '../world/propModels';
 import { makeFrame, type TrackSegment } from '../world/TrackSegment';
 
 const frame = makeFrame();
 const dummy = new THREE.Object3D();
-const coinMat = () => mat('#ffc928', { rough: 0.25, metal: 0.85, emissive: '#ff9d00', emissiveIntensity: 0.35 });
 
 /**
  * One InstancedMesh per segment for all of its coins (a single draw call).
@@ -64,5 +63,5 @@ export function CoinField({ seg }: { seg: TrackSegment }) {
   });
 
   if (count === 0) return null;
-  return <instancedMesh key={version} ref={ref} args={[GEO.coin, coinMat(), count]} castShadow={false} frustumCulled={false} />;
+  return <instancedMesh key={version} ref={ref} args={[coinGeometry(), coinMaterial(), count]} castShadow={false} frustumCulled={false} />;
 }
