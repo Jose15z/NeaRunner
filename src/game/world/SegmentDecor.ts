@@ -34,6 +34,18 @@ const RH = CONFIG.roadHalfWidth;
 const SW = CONFIG.sidewalkWidth;
 const EDGE = RH + SW; // outer edge of the sidewalk
 const CURB = 0.18;
+const TILE_SLOPE = 0.34;
+/** Unit sheet of clay tiles: half-round ridges running down the slope (local x), repeated along z. */
+const TILES = (() => {
+  const n = 28 * 4;
+  const g = new THREE.PlaneGeometry(1, 1, 1, n).rotateX(-Math.PI / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, Math.abs(Math.sin((p.getZ(i) + 0.5) * Math.PI * 28)) * 0.085);
+  g.computeVertexNormals();
+  return g;
+})();
+/** Unit triangular prism that closes the attic under a gabled roof. */
+const GABLE = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0, 1)]), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5);
 const FRUIT = new THREE.SphereGeometry(1, 8, 6);
 const frame = makeFrame();
 
@@ -326,17 +338,28 @@ function addBuilding(
     atlas: facadeAtlasOffset(style),
   });
   // roof slab
-  if (style !== 'colonial') props.addLocal(seg, GEO.box, s, x, height + 1.5 + 0.15, [depth + 0.4, 0.3, width + 0.4], rng.pick(zone.roofs));
+  if (style !== 'colonial') props.addLocal(seg, GEO.box, s, x, height + 0.12, [depth + 0.4, 0.3, width + 0.4], rng.pick(zone.roofs));
   if (style === 'colonial') {
-    // clay-tile roof with the wide eave ("alero") over the sidewalk and wooden brackets
-    const top = height + 1.5;
-    props.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.2 + depth * 0.25), top + 0.55, [depth * 0.5 + 1.6, 0.16, width + 0.4], '#a4502c', { rotZ: sgn * 0.32 });
-    props.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.6 + depth * 0.75), top + 0.55, [depth * 0.5 + 0.4, 0.16, width + 0.4], '#93462a', { rotZ: -sgn * 0.32 });
-    for (let k = 0; k < 7; k++) props.addLocal(seg, GEO.box, s - width / 2 + 0.6 + k * ((width - 1.2) / 6), sgn * (EDGE - 0.1), top - 0.05, [1.3, 0.1, 0.1], '#5a3a22');
+    // gabled clay-tile roof with the wide eave ("alero") over the sidewalk and wooden brackets
+    const mid = sgn * (EDGE + 0.6 + depth / 2);
+    const ridge = height + (depth / 2) * TILE_SLOPE;
+    const slope = (dir: number, over: number, tone: string) => {
+      const run = depth / 2 + over;
+      const at: [number, number] = [mid + dir * (run / 2), ridge - (run / 2) * TILE_SLOPE];
+      const opts = { rotZ: -dir * Math.atan(TILE_SLOPE) };
+      const len = run * Math.hypot(1, TILE_SLOPE);
+      props.addLocal(seg, GEO.box, s, at[0], at[1] + 0.03, [len, 0.07, width + 0.35], '#4d3324', opts);
+      props.addLocal(seg, TILES, s, at[0], at[1] + 0.09, [len, 1, width + 0.4], tone, opts);
+    };
+    slope(-sgn, 1.3, rng.pick(['#a4502c', '#9c4a2b', '#b05c36']));
+    slope(sgn, 0.3, '#93462a');
+    props.addLocal(seg, GABLE, s, mid, height - 0.02, [depth, (depth / 2) * TILE_SLOPE, width - 0.05], shade(color, 0.92));
+    props.addLocal(seg, GEO.cylLow, s, mid, ridge + 0.12, [0.16, width + 0.4, 0.16], '#8a4327', { rotX: Math.PI / 2 });
+    for (let k = 0; k < 7; k++) props.addLocal(seg, GEO.box, s - width / 2 + 0.6 + k * ((width - 1.2) / 6), sgn * (EDGE + 0.05), height - 0.22, [1.1, 0.12, 0.1], '#5a3a22', { rotZ: sgn * Math.atan(TILE_SLOPE) });
   } else {
     // parapet around the roof terrace
-    props.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.65), height + 1.95, [0.15, 0.6, width + 0.3], shade(color, 0.92));
-    roofClutter(props, seg, s, x, height + 1.65, width, depth, rng);
+    props.addLocal(seg, GEO.box, s, sgn * (EDGE + 0.65), height + 0.5, [0.15, 0.6, width + 0.3], shade(color, 0.92));
+    roofClutter(props, seg, s, x, height + 0.27, width, depth, rng);
   }
   // ground floor: shop front with a rolling steel shutter or a lit display window
   const shop = rng.pick(['#ff5d5d', '#ffd23f', '#3ec1d3', '#7ed957', '#ff8a3d', '#ffffff']);
@@ -386,7 +409,7 @@ function hillsideHouses(
       walls.addLocal(seg, GEO.box, ss, x, lift + h / 2, [depth, h, width * 0.95], rng.pick(['#ffffff', '#f3e1d2', '#ffe8d6']), { uvScale: [width / 8, h / 8] });
     }
     // corrugated roof / terrace
-    props.addLocal(seg, GEO.box, ss, x, lift + h + 0.1, [depth + 0.5, 0.2, width], rng.pick(zone.roofs), { rotX: rng.range(-0.05, 0.05) });
+    props.addLocal(seg, GEO.box, ss, x, lift + h + 0.1, [depth + 0.5, 0.2, width], rng.pick(zone.roofs), { rotX: rng.range(-0.012, 0.012) });
     if (rng.chance(0.35)) props.addLocal(seg, GEO.box, ss, x - sgn * 1, lift + h + 0.6, [0.2, 1, 3], '#e5e5e5');
     if (!painted) {
       // unfinished next floor: rebar sticking out of the concrete columns, the classic
