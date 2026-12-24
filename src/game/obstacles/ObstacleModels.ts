@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GEO, mat } from '../world/assets';
 import type { Obstacle } from './ObstacleFactory';
+import { bystander } from '../characters/crowd';
 import { buildBuseta, buildCar, buildMoto, buildRail } from './vehicles';
 
 /** Procedural, original models for every obstacle. All share cached geometry + materials. */
@@ -182,16 +183,12 @@ export function buildObstacleModel(o: Obstacle): THREE.Group {
       break;
     }
     case 'artista': {
-      // street performer: breakdancer frozen mid-move with a boombox
-      const shirt = ['#ff2e88', '#3ec1d3', '#ffd23f'][v % 3];
-      mesh(g, GEO.capsule, '#1f2937', 0.13, 0.5, 0.13, -0.15, 0.55, 0);
-      mesh(g, GEO.capsule, '#1f2937', 0.13, 0.5, 0.13, 0.15, 0.55, 0);
-      mesh(g, GEO.capsule, shirt, 0.25, 0.4, 0.2, 0, 1.2, 0);
-      mesh(g, GEO.sphere, '#8d5a3b', 0.22, 0.24, 0.22, 0, 1.75, 0);
-      mesh(g, GEO.sphere, '#111', 0.23, 0.12, 0.23, 0, 1.88, 0);
-      const armL = mesh(g, GEO.capsule, shirt, 0.07, 0.4, 0.07, -0.4, 1.5, 0);
-      armL.rotation.z = 1.2;
-      g.userData.dance = armL;
+      // street performer greeting the public next to a boombox
+      const who = bystander([9, 2, 4][v % 3]);
+      who.rotation.y = Math.PI; // towards whoever comes running
+      who.position.x = -0.15;
+      g.add(who);
+      g.userData.dance = who;
       box(g, '#111', 0.6, 0.35, 0.25, 0.55, 0.18, -0.3);
       mesh(g, GEO.cyl, '#6b7280', 0.1, 0.05, 0.1, 0.4, 0.2, -0.43).rotation.x = Math.PI / 2;
       mesh(g, GEO.cyl, '#6b7280', 0.1, 0.05, 0.1, 0.7, 0.2, -0.43).rotation.x = Math.PI / 2;
