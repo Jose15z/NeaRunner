@@ -1,29 +1,14 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { GEO, mat } from './assets';
+import { gondola, metroCar } from './propModels';
 import { makeFrame, type TrackSegment } from './TrackSegment';
 
 const frame = makeFrame();
 
-function trainCar(): THREE.Group {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(GEO.rbox, mat('#eef0f2', { rough: 0.35, metal: 0.2 }));
-  body.scale.set(2.6, 3, 17);
-  body.position.y = 1.6;
-  const win = new THREE.Mesh(GEO.rbox, mat('#0f172a', { rough: 0.1, metal: 0.5 }));
-  win.scale.set(2.62, 0.9, 15.5);
-  win.position.y = 2.1;
-  const stripe = new THREE.Mesh(GEO.rbox, mat('#15803d'));
-  stripe.scale.set(2.63, 0.25, 17);
-  stripe.position.y = 1.1;
-  g.add(body, win, stripe);
-  return g;
-}
-
 /** Metro trains running along the elevated viaduct next to the road (Metro zone). */
 export function MetroTrains({ seg, x, y }: { seg: TrackSegment; x: number; y: number }) {
-  const cars = useMemo(() => [trainCar(), trainCar(), trainCar()], []);
+  const cars = useMemo(() => [metroCar(), metroCar(), metroCar()], []);
   const ref = useRef<THREE.Group>(null!);
   const phase = useMemo(() => (seg.seed % 1000) / 1000, [seg]);
   useFrame(() => {
@@ -53,19 +38,9 @@ export function MetroTrains({ seg, x, y }: { seg: TrackSegment; x: number; y: nu
 
 function cabin(color: string): THREE.Group {
   const g = new THREE.Group();
-  const hanger = new THREE.Mesh(GEO.rbox, mat('#555'));
-  hanger.scale.set(0.08, 1.6, 0.08);
-  hanger.position.y = -0.8;
-  const body = new THREE.Mesh(GEO.rbox, mat(color, { rough: 0.35 }));
-  body.scale.set(1.9, 1.7, 1.9);
-  body.position.y = -2.4;
-  const glass = new THREE.Mesh(GEO.rbox, mat('#1e293b', { rough: 0.05, metal: 0.4 }));
-  glass.scale.set(1.95, 0.7, 1.95);
-  glass.position.y = -2.2;
-  const roof = new THREE.Mesh(GEO.rbox, mat('#e5e7eb'));
-  roof.scale.set(2.0, 0.15, 2.0);
-  roof.position.y = -1.5;
-  g.add(hanger, body, glass, roof);
+  const body = gondola(color);
+  body.position.y = -2.2;
+  g.add(body);
   return g;
 }
 
