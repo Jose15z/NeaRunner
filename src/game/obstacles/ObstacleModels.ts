@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { GEO, mat } from '../world/assets';
 import type { Obstacle } from './ObstacleFactory';
-import { bystander } from '../characters/crowd';
+import { bystander, rider } from '../characters/crowd';
 import { coneGeometry, coneMaterial, potholeMaterial, worksSignMaterial } from '../world/propModels';
-import { buildBuseta, buildCar, buildMoto, buildRail } from './vehicles';
+import { barriers, bins, boxes, cafe, fruitCart, stall } from './streetModels';
+import { buildBicycle, buildBuseta, buildCar, buildMoto, buildRail } from './vehicles';
 
 /** Procedural, original models for every obstacle. All share cached geometry + materials. */
 
@@ -69,24 +70,12 @@ export function buildObstacleModel(o: Obstacle): THREE.Group {
   const w = o.halfW * 2;
   const d = o.halfD * 2;
   switch (o.def.id) {
-    case 'caneca': {
-      for (const sx of [-0.4, 0.4]) {
-        const col = v % 2 ? '#15803d' : '#1f2937';
-        mesh(g, GEO.cyl, col, 0.36, 0.9, 0.36, sx, 0.45, 0, { rough: 0.5 });
-        mesh(g, GEO.cyl, '#111', 0.38, 0.08, 0.38, sx, 0.93, 0);
-      }
-      mesh(g, GEO.sphereLow, '#222', 0.25, 0.2, 0.25, 0, 0.15, -0.5);
+    case 'caneca':
+      g.add(bins(v));
       break;
-    }
     case 'barrera':
     case 'barreraRow': {
-      const n = Math.max(1, Math.round(w / 1.2));
-      for (let i = 0; i < n; i++) {
-        const x = -w / 2 + (i + 0.5) * (w / n);
-        box(g, i % 2 ? '#ffffff' : '#ff6a00', w / n - 0.05, 0.28, 0.12, x, 0.85, 0);
-        box(g, i % 2 ? '#ff6a00' : '#ffffff', w / n - 0.05, 0.28, 0.12, x, 0.5, 0);
-      }
-      for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) box(g, '#444', 0.1, 1, 0.5, x, 0.5, 0);
+      g.add(barriers(w));
       mesh(g, GEO.sphereLow, '#ffcc00', 0.08, 0.08, 0.08, w / 2 - 0.1, 1.05, 0, { emissive: '#ffaa00', emissiveIntensity: 2 });
       break;
     }
@@ -94,33 +83,19 @@ export function buildObstacleModel(o: Obstacle): THREE.Group {
       [-0.68, 0, 0.68].forEach((x, i) => cone(g, x, i === 1 ? -0.12 : 0.08, 1.08));
       break;
     }
-    case 'caja': {
-      box(g, '#c19a6b', 0.75, 0.5, 0.75, -0.38, 0.25, 0);
-      box(g, '#b08458', 0.7, 0.45, 0.7, 0.38, 0.22, 0.05);
-      box(g, '#c9a57a', 0.65, 0.42, 0.65, -0.1, 0.71, 0.0);
+    case 'caja':
+      g.add(boxes(v));
       break;
-    }
-    case 'carreta': {
-      box(g, '#8b5a2b', 1.4, 0.15, 1.2, 0, 0.75, 0);
-      box(g, '#6b4423', 1.4, 0.35, 0.08, 0, 0.9, 0.6);
-      box(g, '#6b4423', 1.4, 0.35, 0.08, 0, 0.9, -0.6);
-      const fruits = ['#ffcc00', '#ff4d4d', '#7ed957', '#ff9f1c', '#e84393'];
-      for (let i = 0; i < 9; i++) mesh(g, GEO.sphereLow, fruits[(i + v) % fruits.length], 0.17, 0.17, 0.17, -0.5 + (i % 3) * 0.5, 0.95, -0.4 + Math.floor(i / 3) * 0.4);
-      for (const sx of [-0.75, 0.75]) {
-        const wh = mesh(g, GEO.torus, '#333', 0.32, 0.32, 0.32, sx, 0.35, 0);
-        wh.rotation.y = Math.PI / 2;
-      }
+    case 'carreta':
+      g.add(fruitCart());
       break;
-    }
     case 'perro': {
-      const fur = ['#a16207', '#f5deb3', '#1f1f1f', '#d4a373'][v % 4];
-      mesh(g, GEO.capsule, fur, 0.22, 0.6, 0.22, 0, 0.3, 0).rotation.x = Math.PI / 2;
-      mesh(g, GEO.sphereLow, fur, 0.2, 0.18, 0.22, 0, 0.42, -0.5);
-      mesh(g, GEO.sphereLow, '#111', 0.05, 0.05, 0.05, 0, 0.42, -0.72);
-      mesh(g, GEO.cone, fur, 0.07, 0.14, 0.05, -0.1, 0.6, -0.48);
-      mesh(g, GEO.cone, fur, 0.07, 0.14, 0.05, 0.1, 0.6, -0.48);
-      for (const [x, z] of [[-0.14, -0.3], [0.14, -0.3], [-0.14, 0.3], [0.14, 0.3]]) mesh(g, GEO.cylLow, fur, 0.05, 0.3, 0.05, x, 0.15, z);
-      g.userData.wag = mesh(g, GEO.capsule, fur, 0.04, 0.25, 0.04, 0, 0.45, 0.48);
+      // a "gozque" that stands across the lane
+      const dog = rider((['dog0', 'dog1', 'dog2', 'dog3'] as const)[v % 4]);
+      dog.scale.setScalar(1.12);
+      dog.rotation.y = v % 2 ? 1.2 : -1.1;
+      g.add(dog);
+      g.userData.wag = dog;
       break;
     }
     case 'torniquete': {
@@ -178,6 +153,9 @@ export function buildObstacleModel(o: Obstacle): THREE.Group {
     case 'moto':
       g.add(buildMoto(v));
       break;
+    case 'ciclista':
+      g.add(buildBicycle(v));
+      break;
     case 'buseta':
       g.add(buildBuseta(w, d, o.top, v));
       break;
@@ -186,12 +164,10 @@ export function buildObstacleModel(o: Obstacle): THREE.Group {
       g.add(buildRail(w, d, o.top, o.def.id === 'tranvia'));
       break;
     case 'puesto': {
-      box(g, '#2563eb', w * 0.9, 0.9, d * 0.8, 0, 0.45, 0);
-      box(g, '#fef3c7', w * 0.95, 0.1, d * 0.85, 0, 0.95, 0);
-      const goods = ['#ff4d4d', '#ffcc00', '#7ed957', '#ff9f1c'];
-      for (let i = 0; i < 6; i++) mesh(g, GEO.sphereLow, goods[i % 4], 0.14, 0.14, 0.14, -0.6 + (i % 3) * 0.6, 1.1, -0.3 + Math.floor(i / 3) * 0.6);
-      mesh(g, GEO.cylLow, '#444', 0.04, 2.3, 0.04, 0, 1.15, 0);
-      mesh(g, GEO.cone, ['#ff2e88', '#ffd23f', '#3ec1d3'][v % 3], 1.3, 0.5, 1.3, 0, 2.3, 0);
+      g.add(stall(v));
+      const who = bystander([3, 6, 8][v % 3]);
+      who.position.set(-0.1, 0, 0.72);
+      g.add(who);
       break;
     }
     case 'artista': {
@@ -206,17 +182,9 @@ export function buildObstacleModel(o: Obstacle): THREE.Group {
       mesh(g, GEO.cyl, '#6b7280', 0.1, 0.05, 0.1, 0.7, 0.2, -0.43).rotation.x = Math.PI / 2;
       break;
     }
-    case 'mesa': {
-      for (const x of [-0.5, 0.5]) {
-        mesh(g, GEO.cyl, '#f5f5f5', 0.4, 0.05, 0.4, x, 0.75, 0);
-        mesh(g, GEO.cylLow, '#555', 0.04, 0.75, 0.04, x, 0.37, 0);
-        box(g, '#e11d48', 0.4, 0.05, 0.4, x, 0.45, 0.5);
-        box(g, '#e11d48', 0.4, 0.5, 0.05, x, 0.7, 0.7);
-      }
-      mesh(g, GEO.cylLow, '#555', 0.04, 1.2, 0.04, 0, 1.3, 0);
-      mesh(g, GEO.cone, '#facc15', 1.0, 0.35, 1.0, 0, 1.95, 0);
+    case 'mesa':
+      g.add(cafe(v));
       break;
-    }
     case 'muro': {
       box(g, '#d6cfc4', w, o.top, d, 0, o.top / 2, 0, { rough: 0.95 });
       box(g, '#ff2e88', w + 0.02, 0.5, d, 0, 0.8, 0);

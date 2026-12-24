@@ -42,6 +42,7 @@ export const OBSTACLES: Record<string, ObstacleDef> = {
   taxi: { id: 'taxi', label: 'Taxi', passage: 'block', w: 1.9, d: 4.2, h: 1.5, sfx: 'horn', speed: 0 },
   carro: { id: 'carro', label: 'Carro', passage: 'block', w: 1.9, d: 4.4, h: 1.5, sfx: 'horn' },
   moto: { id: 'moto', label: 'Moto', passage: 'block', w: 0.9, d: 2.0, h: 1.4, sfx: 'moto', speed: 5 },
+  ciclista: { id: 'ciclista', label: 'Ciclista de EnCicla', passage: 'block', w: 0.8, d: 1.8, h: 1.7, speed: 3.5 },
   buseta: { id: 'buseta', label: 'Buseta', passage: 'block', w: 2.2, d: 9, h: 2.9, walkable: true, isBus: true, sfx: 'horn' },
   tren: { id: 'tren', label: 'Tren del Metro', passage: 'block', w: 2.3, d: 20, h: 3.3, walkable: true, sfx: 'train' },
   tranvia: { id: 'tranvia', label: 'Tranvía', passage: 'block', w: 2.3, d: 14, h: 3.2, walkable: true, sfx: 'train' },
@@ -54,4 +55,4 @@ export const OBSTACLES: Record<string, ObstacleDef> = {
 };
 
 export const SLIDE_IDS = ['valla'];
-export const BLOCK_IDS_BY_SIZE = { small: ['puesto', 'artista', 'mesa', 'moto'], car: ['taxi', 'carro'] };
+export const BLOCK_IDS_BY_SIZE = { small: ['puesto', 'artista', 'mesa', 'moto', 'ciclista'], car: ['taxi', 'carro'] };
