@@ -6,7 +6,6 @@ import * as THREE from 'three';
 import { createObstacle } from '../game/obstacles/ObstacleFactory';
 import { buildObstacleModel } from '../game/obstacles/ObstacleModels';
 import { OBSTACLES } from '../game/data/obstacles';
-import { buildHumanoid } from '../game/characters/buildHumanoid';
 import { createHuman, type Human } from '../game/characters/human';
 import { Animator } from '../game/player/PlayerAnimation';
 import type { PlayerAction } from '../game/player/PlayerMovement';
@@ -54,32 +53,12 @@ function Lineup({ only }: { only: string | null }) {
       });
       return g;
     }
-    for (const id of Object.keys(OBSTACLES).filter((k) => !only || k === only)) {
+    for (const id of Object.keys(OBSTACLES).filter((k) => !only || only.split(',').includes(k))) {
       const o = createObstacle(id, 0, 1, 1);
       const m = buildObstacleModel(o);
       m.position.set(x, 0, 0);
       g.add(m);
-      x += Math.max(3, o.halfW * 2 + 2);
-    }
-    let cx = 0;
-    for (const c of only && only !== 'chars' ? [] : [...CHARACTERS, COBRADORA]) {
-      const rig = buildHumanoid(c.look);
-      rig.root.position.set(cx, 0, 14);
-      rig.root.rotation.y = Math.PI;
-      g.add(rig.root);
-      cx += 2;
-    }
-    if (only === 'outfits') {
-      // every outfit of every character, one row per character
-      const want = new URLSearchParams(location.search).get('char');
-      CHARACTERS.filter((c) => !want || c.id === want).forEach((c, row) => {
-        [undefined, ...(c.outfits ?? []).map((o) => o.id)].forEach((oid, col) => {
-          const rig = buildHumanoid(lookFor(c, oid));
-          rig.root.position.set(col * 1.4, 0, row * 2.2);
-          rig.root.rotation.y = Number(new URLSearchParams(location.search).get('turn') ?? 0);
-          g.add(rig.root);
-        });
-      });
+      x += o.halfW * 2 + 1;
     }
     if (only === 'motos') {
       // one moto (?pick=<skin id>) or all of them side by side, facing -Z
@@ -89,12 +68,6 @@ function Lineup({ only }: { only: string | null }) {
         moto.position.set(i * 1.2, 0, 0);
         g.add(moto);
       });
-    }
-    if (!only || only === 'chars') {
-      const moto = buildPlayerMoto('#d62828', '#ffd23f').group;
-      moto.position.set(cx + 1, 0, 14);
-      moto.rotation.y = Math.PI;
-      g.add(moto);
     }
     return g;
   }, [only]);
@@ -119,8 +92,8 @@ export function Showroom() {
   const only = q.get('showroom') || null;
   const yaw = Number(q.get('yaw') ?? 0.6);
   const dist = Number(q.get('dist') ?? 9);
-  const tx = q.get('tx') ? Number(q.get('tx')) : only === 'chars' ? 7 : only === 'outfits' ? 2.1 : only === 'motos' ? (q.get('pick') ? 0 : 5) : 0;
-  const tz = only === 'chars' ? 14 : 0;
+  const tx = q.get('tx') ? Number(q.get('tx')) : only === 'motos' ? (q.get('pick') ? 0 : 5) : 0;
+  const tz = 0;
   const ty = Number(q.get('ty') ?? 1);
   const cam: [number, number, number] = [tx + Math.sin(yaw) * dist, ty + dist * 0.2, tz - Math.cos(yaw) * dist];
   return (
