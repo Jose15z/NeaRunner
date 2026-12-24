@@ -6,6 +6,7 @@ import copy, os, sys
 import numpy as np
 from PIL import Image
 import build as B
+import dog
 from specs import CHARACTERS
 
 TEX = os.path.join(os.path.dirname(__file__), '../../public/characters/tex')
@@ -16,6 +17,10 @@ CALL = {**STAND, 'shoulderR': (.75, 0, .5), 'elbowR': (2.35, 0, -.35), 'head': (
 HIPS = {**STAND, 'shoulderL': (-.45, .4, -.75), 'elbowL': (1.7, 0, .3), 'shoulderR': (-.45, -.4, .75), 'elbowR': (1.7, 0, -.3)}
 WALK = {'hipL': (.42, 0, 0), 'kneeL': (-.12, 0, 0), 'footL': (.12, 0, 0), 'hipR': (-.32, 0, 0), 'kneeR': (-.35, 0, 0), 'footR': (-.25, 0, 0), 'shoulderL': (-.35, 0, -.08), 'elbowL': (.25, 0, 0), 'shoulderR': (.4, 0, .08), 'elbowR': (.45, 0, 0), 'torso': (-.05, 0, 0)}
 WAVE = {**STAND, 'shoulderR': (.4, 0, 1.9), 'elbowR': (.2, 0, .9), 'head': (.05, -.15, 0)}
+
+# seated people keep their hips at the origin so any saddle can carry them
+RIDE = {'_seat': 1, 'torso': (-.2, 0, 0), 'neck': (.1, 0, 0), 'hipL': (1.22, 0, -.24), 'hipR': (1.22, 0, .24), 'kneeL': (-1.3, 0, 0), 'kneeR': (-1.3, 0, 0), 'footL': (.1, 0, 0), 'footR': (.1, 0, 0), 'shoulderL': (.85, 0, -.28), 'shoulderR': (.85, 0, .28), 'elbowL': (.45, 0, 0), 'elbowR': (.45, 0, 0)}
+CYCLE = {**RIDE, 'torso': (-.42, 0, 0), 'neck': (.3, 0, 0), 'hipL': (.62, 0, -.06), 'kneeL': (-.55, 0, 0), 'hipR': (1.35, 0, .06), 'kneeR': (-1.5, 0, 0), 'shoulderL': (1.12, 0, -.2), 'shoulderR': (1.12, 0, .2), 'elbowL': (.3, 0, 0), 'elbowR': (.3, 0, 0)}
 
 # (body and clothes of, skin texture, pose, slots worn, colours)
 SHIRT, BASE = 'shirt', ('face', 'body', 'eyes', 'brows', 'shirt', 'pants', 'shoes', 'hair', 'hairTop', 'skirt', 'mustache')
@@ -30,6 +35,10 @@ PEOPLE = [
     ('runner', 'skin-runner', WALK, ('headphones~pads',), dict(shirt='#e07a5f', pants='#1f2a3a', shoes='#f4f4f4', hair='#4a2d1c')),
     ('arriero', 'skin-arriero', STAND, (), dict(shirt='#6f8f5a', pants='#54483a', shoes='#4a3524', hair='#2a211b', mustache='#2a211b')),
     ('cobradora', 'skin-cobradora', WAVE, ('glasses',), dict(shirt='#c9a13b', pants='#3b4c6b', shoes='#d9d2c4', hair='#5b3420', glasses='#5a2230')),
+    ('mototaxista', 'skin-mototaxista', RIDE, ('helmet', 'visor', 'vest'), dict(shirt='#39424f', pants='#2f4a70', shoes='#1f1c1a', hair='#1a1310', helmet='#e9e9e6', visor='#0c0f12', vest='#c9ef12')),
+    ('mototaxista', 'skin-mototaxista', RIDE, ('helmet', 'visor', 'vest'), dict(shirt='#6b2f2a', pants='#23262c', shoes='#e8e4dc', hair='#1a1310', helmet='#b3161d', visor='#0c0f12', vest='#c9ef12')),
+    ('runner', 'skin-runner', CYCLE, (), dict(shirt='#39b3c9', pants='#1f2a3a', shoes='#f4f4f4', hair='#4a2d1c')),
+    ('nea', 'skin-nea', CYCLE, (), dict(shirt='#f0a321', pants='#2b3446', shoes='#e8e8e8', hair='#15100d')),
 ]
 SHADE = {'shirt': {'nea': 'suit06', 'mototaxista': 'suit06', 'reguetonero': 'suit06', 'cobradora': 'fsuit01', 'runner': 'fsuit01', 'empanadera': 'fsuit01', 'senora': 'elegant', 'arriero': 'suit03'},
          'pants': {'mototaxista': 'denim', 'busetero': 'denim', 'nea': 'cargo', 'reguetonero': 'cargo'}}
@@ -82,9 +91,13 @@ def main():
         meshes, (v, body, bones, local, ibm, order) = B.assemble(spec)
         M = skin_matrices(pose, bones, local, ibm, order)
         parts, low = [], 9
+        W = {B.game_name(n): (M[i] @ np.linalg.inv(ibm[i]))[:3, 3] for i, n in enumerate(order)}
+        seat = (W['hipL'] + W['hipR']) / 2
         for slot, at, tri, _ in meshes:
             under = slot.startswith('under') and not any(s in BASE for s in slot.split('~')[1:])
             if slot not in BASE and slot not in extra and not under:
+                continue
+            if 'helmet' in extra and slot.startswith('hair'):
                 continue
             m = (M[at['JOINTS_0']] * at['WEIGHTS_0'][..., None, None]).sum(1)
             p = np.einsum('nij,nj->ni', m[:, :3, :3], at['POSITION']) + m[:, :3, 3]
@@ -107,11 +120,18 @@ def main():
             low = min(low, p[:, 1].min())
             parts.append((slot, p, n, c, tri))
         for slot, p, n, c, tri in parts:
-            p = p - [0, low, 0]
+            p = p - (seat if '_seat' in pose else [0, low, 0])
             A = {'POSITION': b.add(p.astype(np.float32), 5126, 'VEC3', 34962), 'NORMAL': b.add(n.astype(np.float32), 5126, 'VEC3', 34962), 'COLOR_0': b.add(np.clip(c, 0, 1).astype(np.float32), 5126, 'VEC3', 34962)}
             gm.append({'name': f'{k}~{slot}', 'primitives': [{'attributes': A, 'indices': b.add(tri.astype(np.uint32).reshape(-1), 5125, 'SCALAR', 34963)}]})
             nodes.append({'name': f'{k}~{slot}', 'mesh': len(gm) - 1})
+        if '_seat' in pose:
+            print('   hands', (W['handL'] - seat).round(2), 'feet', (W['footL'] - seat).round(2), (W['footR'] - seat).round(2))
         print(k, who, [s for s, *_ in parts], flush=True)
+    for k, (p, n, c, tri) in enumerate(dog.dogs(hexa)):
+        A = {name: b.add(a.astype(np.float32), 5126, 'VEC3', 34962) for name, a in (('POSITION', p), ('NORMAL', n), ('COLOR_0', c))}
+        gm.append({'name': f'dog{k}~dog', 'primitives': [{'attributes': A, 'indices': b.add(tri.astype(np.uint32).reshape(-1), 5125, 'SCALAR', 34963)}]})
+        nodes.append({'name': f'dog{k}~dog', 'mesh': len(gm) - 1})
+        print('dog', k, len(tri))
     os.makedirs(B.OUT, exist_ok=True)
     b.write(f'{B.OUT}/crowd.glb', {'scene': 0, 'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': nodes, 'meshes': gm})
 

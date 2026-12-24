@@ -9,7 +9,7 @@ const { meshopt } = await import(req.resolve('@gltf-transform/functions'));
 const { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } = await import(req.resolve('meshoptimizer'));
 
 /** triangles kept per part */
-const BUDGET = { face: 1100, body: 700, eyes: 60, brows: 40, hair: 700, hairTop: 500, shirt: 700, pants: 800, skirt: 700, shoes: 420, hat: 260, glasses: 200, mustache: 90, 'apron~gear': 240 };
+const BUDGET = { face: 1100, body: 700, eyes: 60, brows: 40, hair: 700, hairTop: 500, shirt: 1000, pants: 900, skirt: 700, shoes: 420, hat: 260, glasses: 200, mustache: 90, 'apron~gear': 240, helmet: 700, visor: 160, vest: 500, dog: 2600 };
 const [src, out] = process.argv.slice(2);
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
@@ -30,6 +30,20 @@ for (const mesh of doc.getRoot().listMeshes()) {
   const idx = Uint32Array.from(p.getIndices().getArray(), (i) => remap[i]);
   const target = Math.min(idx.length, (BUDGET[slot.join('~')] ?? 300) * 3);
   const [lite] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, col, 3, [0.6, 0.6, 0.6], null, target, 0.08, []);
+  // the fine wrinkles are gone: keep mostly the normals of the surface that is left, or it looks chipped
+  const smooth = new Float32Array(pos.length);
+  for (let t = 0; t < lite.length; t += 3) {
+    const [a, b, c] = [lite[t] * 3, lite[t + 1] * 3, lite[t + 2] * 3];
+    const u = [0, 1, 2].map((j) => pos[b + j] - pos[a + j]), w = [0, 1, 2].map((j) => pos[c + j] - pos[a + j]);
+    const f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    for (const i of [a, b, c]) for (let j = 0; j < 3; j++) smooth[i + j] += f[j];
+  }
+  for (let i = 0; i < pos.length; i += 3) {
+    const l = Math.hypot(smooth[i], smooth[i + 1], smooth[i + 2]) || 1;
+    const n = [0, 1, 2].map((j) => (smooth[i + j] / l) * 0.85 + nor[i + j] * 0.15);
+    const k = Math.hypot(...n) || 1;
+    for (let j = 0; j < 3; j++) nor[i + j] = n[j] / k;
+  }
   let g = people.get(id);
   if (!g) people.set(id, (g = { pos: [], nor: [], col: [], idx: [] }));
   const used = new Map();
@@ -46,9 +60,10 @@ const buffer = lite.createBuffer();
 const scene = lite.createScene();
 let tris = 0;
 for (const [id, g] of people) {
+  const name = /^\d/.test(id) ? `person${id}` : id;
   const acc = (type, a) => lite.createAccessor().setType(type).setArray(a).setBuffer(buffer);
   const prim = lite.createPrimitive().setAttribute('POSITION', acc('VEC3', new Float32Array(g.pos))).setAttribute('NORMAL', acc('VEC3', new Float32Array(g.nor))).setAttribute('COLOR_0', acc('VEC3', new Float32Array(g.col))).setIndices(acc('SCALAR', new Uint16Array(g.idx)));
-  scene.addChild(lite.createNode(`person${id}`).setMesh(lite.createMesh(`person${id}`).addPrimitive(prim)));
+  scene.addChild(lite.createNode(name).setMesh(lite.createMesh(name).addPrimitive(prim)));
   tris += g.idx.length / 3;
 }
 await lite.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
