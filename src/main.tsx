@@ -8,6 +8,7 @@ if (import.meta.env.DEV && location.search.includes('showroom')) {
   // dev-only model viewer
   import('./dev/Showroom').then(({ Showroom }) => root.render(<Showroom />));
 } else {
+  if (import.meta.env.DEV) import('./dev/tour').then(({ tour }) => Object.assign(window, { __tour: tour }));
   root.render(
     <StrictMode>
       <App />
