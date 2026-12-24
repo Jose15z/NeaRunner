@@ -46,6 +46,8 @@ export function CharacterSelection() {
     <div className="card-list">
       <Suspense fallback={<div className="preview3d preview3d-loading">Cargando visor…</div>}>
         <CharacterPreview
+          id={shown.id}
+          swagger={shown.swagger}
           look={lookFor(shown, preview.outfit)}
           title={shown.name}
           subtitle={`${shownOutfit?.name ?? 'Pinta original'}${shownOwned ? '' : ' · vista previa'}`}

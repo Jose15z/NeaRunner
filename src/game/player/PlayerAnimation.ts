@@ -1,29 +1,37 @@
-import type { Rig } from '../characters/buildHumanoid';
+import * as THREE from 'three';
+import { JOINTS, type Human, type JointName } from '../characters/human';
+import { gaitBob, gaitRotation } from '../characters/gait';
 import type { PlayerAction } from './PlayerMovement';
 
 /**
- * Procedural animation state machine.
- * Each action produces a target pose; the animator blends the current pose towards it with
- * a per-transition rate, so incompatible snaps (e.g. slide → jump) are always smoothed.
+ * Animation state machine.
+ * Running comes from motion capture; everything else is posed here. Each action produces a
+ * target pose, the current pose turns towards it with a per-transition rate, so abrupt
+ * changes (slide → jump) are always smoothed. Afterwards the body is lowered or raised
+ * until its lowest point touches what it should: the ground, the saddle or the hand bar.
  * Rotation conventions: +x on hips/shoulders swings the limb forward, −x on knees bends them.
  */
-const JOINTS = ['hips', 'torso', 'neck', 'head', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'hipL', 'hipR', 'kneeL', 'kneeR'] as const;
-type JointName = (typeof JOINTS)[number];
 type Vec3 = [number, number, number];
+type Posed = 'torso' | 'neck' | 'head' | 'hips' | 'shoulderL' | 'shoulderR' | 'elbowL' | 'elbowR' | 'handL' | 'handR' | 'hipL' | 'hipR' | 'kneeL' | 'kneeR' | 'footL' | 'footR' | 'toeL' | 'toeR';
+
+/** What keeps the body up. */
+type Support = 'feet' | 'any' | 'saddle' | 'bar' | 'air';
 
 interface Pose {
-  j: Record<JointName, Vec3>;
-  bodyY: number;
-  bodyX: number; // pitch
-  bodyZ: number; // roll
-  mouth: number; // 0 closed .. 1 open
-  brow: number; // -1 angry .. 1 surprised
+  q: Record<JointName, THREE.Quaternion>;
+  y: number;
+  pitch: number;
+  roll: number;
+  mouth: number;
+  smile: number;
+  brow: number; // -1 frown .. 1 raised
+  fist: number; // 0 open hand .. 1 closed
 }
 
 function emptyPose(): Pose {
-  const j = {} as Record<JointName, Vec3>;
-  for (const n of JOINTS) j[n] = [0, 0, 0];
-  return { j, bodyY: 0, bodyX: 0, bodyZ: 0, mouth: 0, brow: 0 };
+  const q = {} as Pose['q'];
+  for (const n of JOINTS) q[n] = new THREE.Quaternion();
+  return { q, y: 0, pitch: 0, roll: 0, mouth: 0, smile: 0, brow: 0, fist: 0.3 };
 }
 
 export interface AnimParams {
@@ -39,273 +47,444 @@ export interface AnimParams {
   collect?: number;
 }
 
-const ALLOWED_FAST: Partial<Record<PlayerAction, number>> = {
-  jump: 22,
-  slide: 22,
-  stumble: 18,
-  caught: 6,
-  cable: 7,
-  moto: 10,
-};
+/** How fast the pose follows its target (1/s). */
+const RATE: Partial<Record<PlayerAction, number>> = { jump: 16, fall: 9, slide: 15, stumble: 14, caught: 5, cable: 7, moto: 9, idle: 6, turn: 12 };
+
+const SADDLE = 1.07; // height of the hips on the moto
+const BAR = 2.05; // height of the bar under the gondola
+
+const euler = new THREE.Euler();
+const tmpQ = new THREE.Quaternion();
+const swingQ = new THREE.Quaternion();
+const tmpV = new THREE.Vector3();
+const tmpP = new THREE.Vector3();
 
 export class Animator {
-  phase = 0;
-  time = 0;
+  /** strides run so far (one stride = two steps) */
+  stride = 0;
+  time = Math.random() * 20;
   private cur = emptyPose();
   private tgt = emptyPose();
   private lastAction: PlayerAction = 'idle';
   private actionTime = 0;
+  private support: Support = 'feet';
+  private lift = 0;
+  private blinkAt = 2;
+  private look = 0;
+  private lookTarget = 0;
+  private started = false;
 
-  update(rig: Rig, p: AnimParams, dt: number) {
+  update(h: Human, p: AnimParams, dt: number) {
     this.time += dt;
     if (p.action !== this.lastAction) {
       this.lastAction = p.action;
       this.actionTime = 0;
     }
     this.actionTime += dt;
-    const cadence = p.action === 'idle' || p.action === 'caught' ? 0 : 6 + p.speed * 0.34;
-    this.phase += cadence * dt;
+    const moving = p.action !== 'idle' && p.action !== 'caught';
+    if (moving) this.stride += (0.98 + p.speed * 0.05) * dt;
+    if (!h.joints) return;
+
+    // glance somewhere else every few seconds
+    if (Math.random() < dt * 0.35) this.lookTarget = (Math.random() - 0.5) * 1.1;
+    this.look += (this.lookTarget - this.look) * Math.min(1, dt * 3.5);
 
     const t = this.tgt;
-    resetPose(t);
+    this.reset(t);
+    this.support = 'feet';
     this.buildTarget(t, p);
+    const k = this.started ? 1 - Math.exp(-(RATE[p.action] ?? 18) * dt) : 1;
+    this.blend(t, k);
+    this.apply(h, p, dt);
+    this.started = true;
+  }
 
-    const rate = ALLOWED_FAST[p.action] ?? 14;
-    const k = 1 - Math.exp(-rate * dt);
-    blend(this.cur, t, k);
-    apply(rig, this.cur, this.time, p);
+  // ── targets ────────────────────────────────────────────────────────────────
+
+  private reset(p: Pose) {
+    for (const n of JOINTS) p.q[n].identity();
+    p.y = p.pitch = p.roll = p.brow = 0;
+    p.mouth = 0;
+    p.smile = 0;
+    p.fist = 0.3;
+  }
+
+  /** Sets a joint from Euler angles; the torso bend is shared by the whole spine. */
+  private set(t: Pose, joint: Posed, [x, y, z]: Vec3) {
+    if (joint === 'torso') {
+      for (const [n, k] of [['torso', 0.4], ['spine', 0.32], ['chest', 0.28]] as const) t.q[n].setFromEuler(euler.set(x * k, y * k, z * k));
+      return;
+    }
+    t.q[joint].setFromEuler(euler.set(x, y, z));
+    // the collar bone helps when the arm goes above the shoulder
+    if (joint === 'shoulderL' || joint === 'shoulderR') {
+      const up = Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - 1.1) * 0.3;
+      const side = joint === 'shoulderL' ? -1 : 1;
+      t.q[joint === 'shoulderL' ? 'clavicleL' : 'clavicleR'].setFromEuler(euler.set(0, 0, side * up));
+    }
+  }
+
+  private pose(t: Pose, joints: Partial<Record<Posed, Vec3>>) {
+    for (const k in joints) this.set(t, k as Posed, joints[k as Posed]!);
+  }
+
+  /** Adds a rotation on top of what the joint already does. */
+  private add(t: Pose, joint: JointName, x: number, y: number, z: number) {
+    t.q[joint].multiply(tmpQ.setFromEuler(euler.set(x, y, z)));
   }
 
   private buildTarget(t: Pose, p: AnimParams) {
-    const ph = this.phase;
-    const s = Math.sin(ph);
-    const c = Math.cos(ph);
-    const sw = p.swagger;
+    const time = this.time;
     const at = this.actionTime;
     switch (p.action) {
       case 'idle': {
-        const b = Math.sin(this.time * 6.2) * 0.5 + 0.5; // bobbing to the beat
-        t.bodyY = -0.02 - b * 0.03;
-        t.j.torso = [0.03 * Math.sin(this.time * 2), Math.sin(this.time * 1.3) * 0.15 * sw, 0];
-        t.j.head = [0.05 + b * 0.06, Math.sin(this.time * 0.9) * 0.35, 0];
-        t.j.shoulderL = [0.1, 0, -0.18];
-        t.j.shoulderR = [-0.1, 0, 0.55];
-        t.j.elbowR = [1.7, 0, 0];
-        t.j.elbowL = [0.3, 0, 0];
-        t.j.hipL = [0.05, 0, -0.08];
-        t.j.hipR = [-0.05, 0, 0.12];
-        t.j.kneeL = [-0.15 - b * 0.1, 0, 0];
-        t.j.kneeR = [-0.05, 0, 0];
+        // weight on one leg, slowly shifting, breathing with the chest and shoulders
+        const breath = Math.sin(time * 1.7);
+        const shift = Math.sin(time * 0.42);
+        const s = shift * 0.05;
+        this.pose(t, {
+          hips: [0, shift * 0.05, s],
+          torso: [0.03 + breath * 0.012, -shift * 0.06 * p.swagger, -s * 1.5],
+          neck: [0.02, 0, 0],
+          head: [0.03 + Math.sin(time * 0.8) * 0.03, this.look, -s * 0.6],
+          shoulderL: [0.06 + breath * 0.012, 0.1, -0.13 - breath * 0.012],
+          shoulderR: [0.02 + breath * 0.012, -0.1, 0.13 + breath * 0.012],
+          elbowL: [0.26, 0, 0.04],
+          elbowR: [0.34, 0, -0.04],
+          hipL: [0.05 + Math.max(0, shift) * 0.1, 0.12, -0.06 - s],
+          hipR: [0.05 + Math.max(0, -shift) * 0.1, -0.12, 0.06 - s],
+          kneeL: [-0.08 - Math.max(0, shift) * 0.2, 0, 0],
+          kneeR: [-0.08 - Math.max(0, -shift) * 0.2, 0, 0],
+          footL: [0.03 + Math.max(0, shift) * 0.1, 0, s],
+          footR: [0.03 + Math.max(0, -shift) * 0.1, 0, s],
+        });
+        t.fist = 0.35;
+        t.smile = 0.25 + 0.2 * Math.sin(time * 0.3);
         if (p.angry) {
-          // hand on hip, the other wagging a finger: "¿y la cuota qué?"
-          t.j.shoulderL = [0.1, 0, -0.6];
-          t.j.elbowL = [1.9, 0, 0];
-          t.j.shoulderR = [1.6, 0, 0.15];
-          t.j.elbowR = [0.6 + Math.sin(this.time * 10) * 0.35, 0, 0];
-          t.mouth = p.talking ? 0.9 : 0.25;
+          // hand on the hip, the other one wagging a finger: "¿y la cuota qué?"
+          const wag = Math.sin(time * 9);
+          this.pose(t, {
+            shoulderL: [-0.35, 0.5, -0.75],
+            elbowL: [1.75, 0, 0.35],
+            shoulderR: [0.95, 0.1, 0.18],
+            elbowR: [1.15 + wag * 0.14, 0, wag * 0.12],
+            handR: [0.1, 0, wag * 0.2],
+            head: [-0.04, Math.sin(time * 2.1) * 0.14, Math.sin(time * 1.6) * 0.07],
+          });
+          t.mouth = p.talking ? 0.7 : 0.05;
+          t.smile = 0;
+          t.brow = -1;
         }
         break;
       }
       case 'run':
       case 'sprint': {
-        const amp = p.action === 'sprint' ? 1.15 : 0.95;
-        t.bodyY = Math.abs(c) * 0.08 - 0.02;
-        t.j.torso = [-0.18 - (p.action === 'sprint' ? 0.12 : 0), s * 0.22 * sw, p.lean * 0.15];
-        t.j.head = [0.12, -s * 0.12 * sw, 0];
-        t.j.hipL = [s * amp, 0, -0.04];
-        t.j.hipR = [-s * amp, 0, 0.04];
-        t.j.kneeL = [-(0.35 + Math.max(0, -Math.sin(ph + 0.9)) * 1.45), 0, 0];
-        t.j.kneeR = [-(0.35 + Math.max(0, Math.sin(ph + 0.9)) * 1.45), 0, 0];
-        t.j.shoulderL = [-s * 0.95 * amp, 0, -0.18 - Math.max(0, p.lean) * 0.6];
-        t.j.shoulderR = [s * 0.95 * amp, 0, 0.18 - Math.min(0, p.lean) * 0.6];
-        t.j.elbowL = [1.35, 0, 0];
-        t.j.elbowR = [1.35, 0, 0];
+        const effort = THREE.MathUtils.clamp((p.speed - 11) / 15, 0, 1);
+        for (const n of JOINTS) gaitRotation(n, this.stride, effort, t.q[n]);
+        t.y = 1; // follow the captured bounce
+        // the capture looks slightly down; a runner in traffic looks ahead
+        this.add(t, 'head', -0.1, this.look * 0.12, 0);
+        this.add(t, 'chest', -effort * 0.06, 0, p.lean * 0.12);
+        const s = Math.sin(this.stride * Math.PI * 2);
+        this.add(t, 'torso', -0.04 - effort * 0.05, s * 0.05 * p.swagger, 0);
+        this.add(t, 'shoulderL', 0, 0, -0.06 - Math.max(0, p.lean) * 0.5);
+        this.add(t, 'shoulderR', 0, 0, 0.06 - Math.min(0, p.lean) * 0.5);
+        t.fist = 0.75;
         if (p.angry) {
-          // La Cobradora: pointing and shaking her fist while running
-          t.j.shoulderR = [1.75 + Math.sin(this.time * 14) * 0.18, 0, 0.1];
-          t.j.elbowR = [0.25 + Math.sin(this.time * 14) * 0.2, 0, 0];
+          // La Cobradora: shaking her fist while she runs
+          const f = Math.sin(time * 13);
+          this.pose(t, { shoulderR: [1.9 + f * 0.14, 0, 0.18], elbowR: [0.9 + f * 0.3, 0, 0] });
+          t.fist = 1;
+          t.brow = -1;
         }
-        if (p.collect && p.collect > 0) t.j.shoulderL = [1.2, 0, -0.5];
-        t.bodyZ = -p.lean * 0.28 + p.turn * 0.3;
-        t.mouth = p.talking ? 0.8 : 0.15;
+        if (p.collect && p.collect > 0) {
+          this.pose(t, { shoulderL: [1.35, 0, -0.35], elbowL: [0.35, 0, 0] });
+          t.fist = 0.2;
+          t.smile = 0.8;
+        }
+        t.roll = -p.lean * 0.24 + p.turn * 0.26;
+        t.mouth = p.talking ? 0.6 : 0.12 + effort * 0.14 + Math.sin(this.stride * Math.PI * 2) * 0.05;
         break;
       }
-      case 'jump':
+      case 'jump': {
+        // hurdler's take-off: front knee drives up, opposite arm punches forward
+        const tuck = Math.min(1, at / 0.16);
+        const open = THREE.MathUtils.clamp(1 - p.vy / 9, 0, 1);
+        this.pose(t, {
+          torso: [-0.22 - open * 0.12, 0.12, p.lean * 0.15],
+          head: [0.12, 0, 0],
+          hipL: [1.35 * tuck, 0, -0.06],
+          kneeL: [-1.55 * tuck + open * 0.35, 0, 0],
+          footL: [0.15, 0, 0],
+          hipR: [-0.55 + open * 0.35, 0, 0.1],
+          kneeR: [-0.45 - open * 0.95, 0, 0],
+          footR: [-0.75, 0, 0],
+          toeR: [-0.2, 0, 0],
+          shoulderL: [-0.75, 0, -0.55 - open * 0.3],
+          elbowL: [0.95, 0, 0],
+          shoulderR: [1.55, 0, 0.35 + open * 0.3],
+          elbowR: [1.0, 0, 0],
+        });
+        t.roll = -p.lean * 0.26;
+        this.support = 'air';
+        t.mouth = 0.35;
+        t.brow = 0.7;
+        t.fist = 0.6;
+        break;
+      }
       case 'fall': {
-        const up = p.vy > 0;
-        // anticipation squash in the first frames, then tuck, then reach for the ground
-        const squash = at < 0.08 ? 1 - at / 0.08 : 0;
-        t.bodyY = -squash * 0.12;
-        t.j.torso = [up ? -0.15 : 0.05, 0, p.lean * 0.15];
-        t.j.head = [up ? -0.1 : 0.2, 0, 0];
-        t.j.hipL = up ? [1.25, 0, -0.1] : [0.55, 0, -0.15];
-        t.j.kneeL = up ? [-1.7, 0, 0] : [-0.5, 0, 0];
-        t.j.hipR = up ? [0.2, 0, 0.1] : [-0.2, 0, 0.15];
-        t.j.kneeR = up ? [-0.9, 0, 0] : [-0.3, 0, 0];
-        t.j.shoulderL = up ? [2.6, 0, -0.3] : [0.6, 0, -1.25];
-        t.j.shoulderR = up ? [2.2, 0, 0.3] : [0.6, 0, 1.25];
-        t.j.elbowL = [0.4, 0, 0];
-        t.j.elbowR = [0.4, 0, 0];
-        t.bodyZ = -p.lean * 0.3;
-        t.mouth = up ? 0.6 : 0.3;
-        t.brow = 0.6;
+        // legs reach for the ground, arms out for balance
+        const reach = Math.min(1, at / 0.22);
+        this.pose(t, {
+          torso: [-0.18, 0, p.lean * 0.15],
+          head: [-0.12, 0, 0],
+          hipL: [0.75 - reach * 0.15, 0, -0.08],
+          kneeL: [-0.75 + reach * 0.35, 0, 0],
+          footL: [0.1, 0, 0],
+          hipR: [0.05 + reach * 0.15, 0, 0.1],
+          kneeR: [-1.0 + reach * 0.4, 0, 0],
+          footR: [-0.35, 0, 0],
+          shoulderL: [0.25, 0, -1.05 + reach * 0.25],
+          shoulderR: [0.35, 0, 1.05 - reach * 0.25],
+          elbowL: [0.6, 0, 0],
+          elbowR: [0.6, 0, 0],
+        });
+        t.roll = -p.lean * 0.26;
+        this.support = 'air';
+        t.mouth = 0.25;
+        t.brow = 0.5;
+        t.fist = 0.15;
         break;
       }
       case 'slide': {
-        t.bodyY = -0.5;
-        t.bodyX = 1.05;
-        t.j.torso = [-0.35, 0, 0];
-        t.j.head = [-0.75, 0, 0];
-        t.j.hipL = [1.55, 0, -0.1];
-        t.j.kneeL = [-0.15, 0, 0];
-        t.j.hipR = [0.9, 0, 0.15];
-        t.j.kneeR = [-1.45, 0, 0];
-        t.j.shoulderL = [-0.5, 0, -0.9];
-        t.j.shoulderR = [-0.5, 0, 0.9];
-        t.j.elbowL = [0.6, 0, 0];
-        t.j.elbowR = [0.6, 0, 0];
-        t.bodyZ = -p.lean * 0.2;
-        t.mouth = 0.5;
+        // feet-first slide on one hip, leaning back on a hand
+        const j = Math.sin(time * 31) * 0.012;
+        this.pose(t, {
+          torso: [-0.5 + j, 0.18, 0.05],
+          neck: [-0.2, 0, 0],
+          head: [-0.38, -0.12, 0],
+          hipL: [0.62, 0, -0.08],
+          kneeL: [-0.14 + j, 0, 0],
+          footL: [0.05, 0, 0],
+          hipR: [1.25, 0, 0.3],
+          kneeR: [-1.75, 0, 0],
+          footR: [-0.2, 0, 0],
+          shoulderL: [0.3, 0, -0.35],
+          elbowL: [0.95, 0, 0],
+          shoulderR: [-0.95, 0, 0.45],
+          elbowR: [0.3, 0, 0],
+          handR: [0.8, 0, 0],
+        });
+        t.pitch = 1.02;
+        t.roll = -p.lean * 0.15;
+        this.support = 'any';
+        t.mouth = 0.3;
+        t.brow = 0.3;
+        t.fist = 0.1;
         break;
       }
       case 'stumble': {
-        const f = Math.sin(this.time * 24);
-        t.bodyY = -0.06;
-        t.j.torso = [-0.65, f * 0.2, 0];
-        t.j.head = [0.4, f * 0.3, 0];
-        t.j.hipL = [s * 0.7, 0, 0];
-        t.j.hipR = [-s * 0.7, 0, 0];
-        t.j.kneeL = [-0.8, 0, 0];
-        t.j.kneeR = [-0.8, 0, 0];
-        t.j.shoulderL = [1.6 + f * 0.9, 0, -1.0];
-        t.j.shoulderR = [1.6 - f * 0.9, 0, 1.0];
-        t.j.elbowL = [0.3, 0, 0];
-        t.j.elbowR = [0.3, 0, 0];
-        t.mouth = 1;
+        const f = Math.sin(time * 15);
+        const e = Math.max(0, 1 - at * 1.2);
+        for (const n of JOINTS) gaitRotation(n, this.stride * 1.3, 0.4, t.q[n]);
+        t.y = 0.6;
+        this.pose(t, {
+          torso: [-0.55 - e * 0.25, f * 0.16, f * 0.08],
+          head: [0.35, f * 0.12, 0],
+          shoulderL: [1.15 + f * 0.75, 0, -0.95],
+          shoulderR: [1.15 - f * 0.75, 0, 0.95],
+          elbowL: [0.35, 0, 0],
+          elbowR: [0.35, 0, 0],
+        });
+        t.mouth = 0.9;
         t.brow = 1;
+        t.fist = 0;
         break;
       }
       case 'turn': {
-        // like running but leaning hard into the turn with an arm out for balance
+        // running, but leaning hard into the corner with the outside arm out
         this.buildTarget(t, { ...p, action: 'run' });
-        t.bodyZ = p.turn * 0.45;
-        if (p.turn > 0) t.j.shoulderR = [0.4, 0, 1.3];
-        else t.j.shoulderL = [0.4, 0, -1.3];
+        t.roll = p.turn * 0.4;
+        this.add(t, 'chest', 0, p.turn * 0.25, 0);
+        this.add(t, 'head', 0, p.turn * 0.35, 0);
+        if (p.turn > 0) this.pose(t, { shoulderR: [0.35, 0, 1.05], elbowR: [0.5, 0, 0] });
+        else this.pose(t, { shoulderL: [0.35, 0, -1.05], elbowL: [0.5, 0, 0] });
         return;
       }
       case 'moto':
       case 'wheelie': {
-        const bump = Math.sin(this.time * 30) * 0.012;
-        t.bodyY = -0.14 + bump;
-        t.bodyX = p.action === 'wheelie' ? 0.15 : 0;
-        t.j.torso = [-0.35, 0, p.lean * 0.3];
-        t.j.head = [0.25, 0, 0];
-        t.j.hipL = [1.35, 0, -0.28];
-        t.j.hipR = [1.35, 0, 0.28];
-        t.j.kneeL = [-1.55, 0, 0];
-        t.j.kneeR = [-1.55, 0, 0];
-        t.j.shoulderL = [1.15, 0, -0.25];
-        t.j.shoulderR = [1.15, 0, 0.25];
-        t.j.elbowL = [0.45, 0, 0];
-        t.j.elbowR = [0.45, 0, 0];
-        t.bodyZ = -p.lean * 0.45;
-        t.mouth = p.action === 'wheelie' ? 1 : 0.3;
-        t.brow = p.action === 'wheelie' ? 1 : 0;
+        const up = p.action === 'wheelie' ? 1 : 0;
+        const bump = Math.sin(time * 27) * 0.01;
+        this.pose(t, {
+          torso: [-0.42 + up * 0.12 + bump, 0, p.lean * 0.25],
+          neck: [0.12, 0, 0],
+          head: [0.2, -p.lean * 0.2, 0],
+          hipL: [1.12, 0.3, -0.36],
+          hipR: [1.12, -0.3, 0.36],
+          kneeL: [-1.3, 0, 0],
+          kneeR: [-1.3, 0, 0],
+          footL: [0.12, 0, 0.2],
+          footR: [0.12, 0, -0.2],
+          shoulderL: [1.05 + bump * 3, 0, -0.42],
+          shoulderR: [1.05 - bump * 3, 0, 0.42],
+          elbowL: [0.5 - up * 0.3, 0, 0.35],
+          elbowR: [0.5 - up * 0.3, 0, -0.35],
+          handL: [-0.35, 0, 0],
+          handR: [-0.35, 0, 0],
+        });
+        t.roll = -p.lean * 0.4;
+        this.support = 'saddle';
+        t.mouth = up ? 0.8 : 0.05;
+        t.smile = 0.9;
+        t.brow = up;
+        t.fist = 0.95;
         break;
       }
       case 'cable': {
-        const swing = Math.sin(this.time * 2.6);
-        t.bodyY = 0;
-        t.bodyX = swing * 0.12;
-        t.j.torso = [0.05, 0, p.lean * 0.3];
-        t.j.head = [-0.15, swing * 0.2, 0];
-        t.j.shoulderL = [Math.PI * 0.97, 0, -0.18];
-        t.j.shoulderR = [Math.PI * 0.97, 0, 0.18];
-        t.j.elbowL = [0.15, 0, 0];
-        t.j.elbowR = [0.15, 0, 0];
-        t.j.hipL = [0.35 + swing * 0.35, 0, -0.1];
-        t.j.hipR = [0.1 - swing * 0.35, 0, 0.1];
-        t.j.kneeL = [-0.6, 0, 0];
-        t.j.kneeR = [-0.3, 0, 0];
-        t.bodyZ = -p.lean * 0.4;
-        t.mouth = 0.7;
+        const swing = Math.sin(time * 2.4);
+        const lag = Math.sin(time * 2.4 - 0.7);
+        this.pose(t, {
+          torso: [0.06 + swing * 0.08, 0, p.lean * 0.25],
+          head: [-0.28, this.look * 0.6, 0],
+          shoulderL: [2.95, 0, -0.3],
+          shoulderR: [2.95, 0, 0.3],
+          elbowL: [0.22, 0, 0],
+          elbowR: [0.22, 0, 0],
+          hipL: [0.35 + lag * 0.3, 0, -0.06],
+          hipR: [0.12 - lag * 0.22, 0, 0.06],
+          kneeL: [-0.75 + lag * 0.15, 0, 0],
+          kneeR: [-0.4 - lag * 0.15, 0, 0],
+          footL: [-0.5, 0, 0],
+          footR: [-0.5, 0, 0],
+        });
+        t.pitch = swing * 0.1;
+        t.roll = -p.lean * 0.35;
+        this.support = 'bar';
+        t.mouth = 0.5;
+        t.smile = 0.8;
         t.brow = 0.8;
+        t.fist = 0.95;
         break;
       }
       case 'caught': {
-        // on his knees begging
-        t.bodyY = -0.42;
-        t.j.torso = [-0.15, 0, 0];
-        t.j.head = [-0.35, Math.sin(this.time * 3) * 0.2, 0];
-        t.j.hipL = [1.2, 0, -0.1];
-        t.j.hipR = [-0.1, 0, 0.1];
-        t.j.kneeL = [-1.3, 0, 0];
-        t.j.kneeR = [-1.9, 0, 0];
-        t.j.shoulderL = [1.3, 0, 0.35];
-        t.j.shoulderR = [1.3, 0, -0.35];
-        t.j.elbowL = [1.3 + Math.sin(this.time * 9) * 0.15, 0, 0];
-        t.j.elbowR = [1.3 + Math.sin(this.time * 9) * 0.15, 0, 0];
-        t.mouth = 0.6 + Math.sin(this.time * 12) * 0.3;
+        // down on one knee, hands together, pleading
+        const beg = Math.sin(time * 6);
+        this.pose(t, {
+          torso: [-0.22 + beg * 0.03, 0, 0],
+          neck: [0.1, 0, 0],
+          head: [0.22, Math.sin(time * 2.4) * 0.12, Math.sin(time * 1.7) * 0.06],
+          hipL: [1.45, 0, -0.08],
+          kneeL: [-1.5, 0, 0],
+          hipR: [-0.05, 0, 0.06],
+          kneeR: [-1.5, 0, 0],
+          footR: [-0.85, 0, 0],
+          shoulderL: [0.95, 0, 0.32],
+          shoulderR: [0.95, 0, -0.32],
+          elbowL: [1.35 + beg * 0.1, 0, 0.3],
+          elbowR: [1.35 + beg * 0.1, 0, -0.3],
+        });
+        t.pitch = 0.05;
+        this.support = 'any';
+        t.mouth = 0.35 + Math.sin(time * 11) * 0.25;
         t.brow = 1;
+        t.fist = 0.25;
         break;
       }
       case 'celebrate': {
-        const pump = Math.sin(this.time * 9);
-        t.bodyY = Math.abs(pump) * 0.1;
-        t.j.shoulderL = [2.8 + pump * 0.2, 0, -0.4];
-        t.j.shoulderR = [2.8 - pump * 0.2, 0, 0.4];
-        t.j.elbowL = [0.5, 0, 0];
-        t.j.elbowR = [0.5, 0, 0];
-        t.j.head = [-0.2, 0, 0];
-        t.mouth = 1;
+        const pump = Math.sin(time * 8);
+        const hop = Math.abs(pump);
+        this.pose(t, {
+          torso: [0.08, pump * 0.15, 0],
+          head: [0.15, pump * 0.1, 0],
+          shoulderL: [2.5 + pump * 0.2, 0, -0.7],
+          shoulderR: [2.5 - pump * 0.2, 0, 0.7],
+          elbowL: [0.7, 0, 0],
+          elbowR: [0.7, 0, 0],
+          hipL: [0.35 * (1 - hop), 0, -0.1],
+          hipR: [0.35 * (1 - hop), 0, 0.1],
+          kneeL: [-0.7 * (1 - hop), 0, 0],
+          kneeR: [-0.7 * (1 - hop), 0, 0],
+          footL: [0.35 * (1 - hop), 0, 0],
+          footR: [0.35 * (1 - hop), 0, 0],
+        });
+        t.mouth = 0.6;
+        t.smile = 1;
+        t.brow = 0.6;
+        t.fist = 1;
         break;
       }
     }
   }
-}
 
-function resetPose(p: Pose) {
-  for (const n of JOINTS) {
-    p.j[n][0] = 0;
-    p.j[n][1] = 0;
-    p.j[n][2] = 0;
+  private blend(t: Pose, k: number) {
+    const c = this.cur;
+    for (const n of JOINTS) c.q[n].slerp(t.q[n], k);
+    for (const f of ['y', 'pitch', 'roll', 'mouth', 'smile', 'brow', 'fist'] as const) c[f] += (t[f] - c[f]) * k;
   }
-  p.bodyY = 0;
-  p.bodyX = 0;
-  p.bodyZ = 0;
-  p.mouth = 0.1;
-  p.brow = 0;
-}
 
-function blend(cur: Pose, tgt: Pose, k: number) {
-  for (const n of JOINTS) {
-    const a = cur.j[n];
-    const b = tgt.j[n];
-    a[0] += (b[0] - a[0]) * k;
-    a[1] += (b[1] - a[1]) * k;
-    a[2] += (b[2] - a[2]) * k;
-  }
-  cur.bodyY += (tgt.bodyY - cur.bodyY) * k;
-  cur.bodyX += (tgt.bodyX - cur.bodyX) * k;
-  cur.bodyZ += (tgt.bodyZ - cur.bodyZ) * k;
-  cur.mouth += (tgt.mouth - cur.mouth) * k;
-  cur.brow += (tgt.brow - cur.brow) * k;
-}
+  // ── applying ───────────────────────────────────────────────────────────────
 
-function apply(rig: Rig, p: Pose, time: number, params: AnimParams) {
-  for (const n of JOINTS) {
-    const r = p.j[n];
-    rig[n].rotation.set(r[0], r[1], r[2]);
+  private apply(h: Human, p: AnimParams, dt: number) {
+    const c = this.cur;
+    const j = h.joints!;
+    for (const n of JOINTS) j[n].quaternion.copy(c.q[n]);
+    for (const f of h.fingers) {
+      const { side, thumb } = f.userData as { side: number; thumb: boolean };
+      f.rotation.set(thumb ? c.fist * 0.35 : 0, 0, side * c.fist * (thumb ? 0.3 : 1.15));
+    }
+    if (h.skirt && (p.action === 'run' || p.action === 'sprint' || p.action === 'turn' || p.action === 'stumble')) {
+      for (const n of ['hipL', 'hipR', 'kneeL', 'kneeR'] as const) j[n].quaternion.slerp(tmpQ.identity(), 0.28);
+    }
+    if (h.carry) {
+      // the arm with the basket stays bent and swings less
+      const run = p.action === 'run' || p.action === 'sprint' || p.action === 'turn';
+      if (run || p.action === 'idle') {
+        j.shoulderL.quaternion.slerp(tmpQ.setFromEuler(euler.set(0.1, 0, -0.32)), 0.75);
+        j.elbowL.quaternion.slerp(tmpQ.setFromEuler(euler.set(run ? 0.75 : 0.45, 0, 0)), 0.8);
+      }
+      c.fist = Math.max(c.fist, 0.8);
+      const q = tmpQ.identity();
+      for (let o = h.carry.parent; o && o !== h.root; o = o.parent) q.premultiply(o.quaternion);
+      h.carry.quaternion.copy(q).invert().multiply(swingQ.setFromEuler(euler.set(run ? Math.sin(this.stride * Math.PI * 4) * 0.13 : 0, 0, run ? -0.05 : 0)));
+    }
+    h.body.rotation.set(c.pitch, 0, c.roll);
+    h.body.position.y = 0;
+    h.body.updateMatrix();
+
+    // what the pose rests on decides the height
+    let y = 0;
+    const foot = Math.min(this.height(h, j.footL, 0, -h.ankle, 0), this.height(h, j.footR, 0, -h.ankle, 0), this.height(h, j.toeL, 0, -h.ankle * 0.3, -0.05), this.height(h, j.toeR, 0, -h.ankle * 0.3, -0.05));
+    let rate = 25;
+    if (this.support === 'saddle') y = SADDLE - this.height(h, j.hips, 0, 0, 0);
+    else if (this.support === 'bar') y = BAR - (this.height(h, j.handL, 0, -0.09, 0) + this.height(h, j.handR, 0, -0.09, 0)) / 2;
+    else if (this.support === 'any') y = -Math.min(foot, this.height(h, j.hips, 0, -0.08, 0.1), this.height(h, j.kneeL, 0, 0, -0.05), this.height(h, j.kneeR, 0, 0, -0.05), this.height(h, j.handL, 0, -0.1, 0), this.height(h, j.handR, 0, -0.1, 0));
+    else if (this.support === 'air') {
+      y = 0;
+      rate = 12;
+    } else {
+      // running: keep the captured flight phase, never sink into the road
+      const flight = c.y * Math.max(0, gaitBob(this.stride, 0.5) + 0.035) * h.legLength * 0.7;
+      y = -foot + flight;
+    }
+    this.lift = this.started ? this.lift + (y - this.lift) * Math.min(1, dt * rate) : y;
+    if (this.support === 'feet') this.lift = Math.max(this.lift, -foot);
+    h.body.position.y = this.lift;
+
+    // face: blinks, speech, mood
+    if (this.time > this.blinkAt + 0.16) this.blinkAt = this.time + 1.5 + Math.random() * 3.5;
+    const blink = this.time > this.blinkAt ? Math.sin(((this.time - this.blinkAt) / 0.16) * Math.PI) : 0;
+    const speech = p.talking ? 0.35 + 0.35 * Math.sin(this.time * 23) + 0.3 * Math.sin(this.time * 14.3) : 1;
+    h.express('mouthOpen', Math.max(0, c.mouth * speech));
+    h.express('smile', c.smile * 0.7);
+    h.express('blink', blink);
+    h.express('browUp', Math.max(0, c.brow));
+    h.express('browDown', Math.max(0, -c.brow));
   }
-  rig.body.position.y = p.bodyY;
-  rig.body.rotation.x = p.bodyX;
-  rig.body.rotation.z = p.bodyZ;
-  const open = 0.25 + p.mouth * 2.4 * (params.talking ? 0.7 + 0.3 * Math.sin(time * 30) : 1);
-  rig.mouth.scale.y = (rig.mouth.userData.baseY as number) * open;
-  if (rig.lowerLip) rig.lowerLip.position.y = (rig.lowerLip.userData.baseY as number) - (rig.lowerLip.userData.drop as number) * Math.max(0, open - 0.25) * 0.45;
-  const brow = params.angry ? -1 : p.brow;
-  rig.browL.rotation.z = -brow * 0.35;
-  rig.browR.rotation.z = brow * 0.35;
-  if (rig.bag) rig.bag.rotation.x = Math.sin(time * 9) * 0.4;
-  if (rig.hair && params.action !== 'idle') rig.hair.rotation.x = Math.sin(time * 9) * 0.04 - 0.05;
+
+  /** Height above the character's origin of a point fixed to a joint. */
+  private height(h: Human, joint: THREE.Object3D, x: number, y: number, z: number) {
+    tmpP.set(x, y, z);
+    for (let o: THREE.Object3D | null = joint; o && o !== h.root; o = o.parent) tmpP.applyQuaternion(o.quaternion).add(tmpV.copy(o.position));
+    return tmpP.y;
+  }
 }

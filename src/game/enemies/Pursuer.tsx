@@ -2,14 +2,14 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { engine } from '../core/GameState';
-import { buildHumanoid } from '../characters/buildHumanoid';
+import { createHuman } from '../characters/human';
 import { COBRADORA } from '../data/characters';
 import { Animator } from '../player/PlayerAnimation';
 import { isTalking } from '../core/talk';
 
 /** La Cobradora: always on the route behind the player, distance driven by ChaseManager. */
 export function Pursuer() {
-  const rig = useMemo(() => buildHumanoid(COBRADORA.look), []);
+  const rig = useMemo(() => createHuman(COBRADORA.id, COBRADORA.look), []);
   const animator = useMemo(() => new Animator(), []);
   const root = useRef<THREE.Group>(null!);
   const alarm = useRef<THREE.Mesh>(null!);

@@ -1,21 +1,59 @@
 import { EnvironmentReflections } from '../game/world/EnvironmentReflections';
 import { useMemo } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { createObstacle } from '../game/obstacles/ObstacleFactory';
 import { buildObstacleModel } from '../game/obstacles/ObstacleModels';
 import { OBSTACLES } from '../game/data/obstacles';
 import { buildHumanoid } from '../game/characters/buildHumanoid';
+import { createHuman, type Human } from '../game/characters/human';
+import { Animator } from '../game/player/PlayerAnimation';
+import type { PlayerAction } from '../game/player/PlayerMovement';
 import { CHARACTERS, COBRADORA, MOTO_SKINS, lookFor } from '../game/data/characters';
 import { buildMoto as buildPlayerMoto } from '../game/characters/buildVehicles';
 import { asphaltSet } from '../game/world/textures';
+
+const cast3d: { h: Human; a: Animator; swagger: number; angry: boolean }[] = [];
+
+/** ?action=run&speed=14[&t=0.3]: plays an action, or freezes it t strides in. */
+function Animate() {
+  const q = new URLSearchParams(location.search);
+  const action = (q.get('action') ?? 'idle') as PlayerAction;
+  const speed = Number(q.get('speed') ?? 14);
+  const at = q.get('t');
+  useFrame((_, dt) => {
+    cast3d.forEach(({ h, a, swagger, angry }, i) => {
+      if (at !== null) a.stride = Number(at) + i * Number(q.get('step') ?? 0);
+      a.update(h, { action, speed, lean: Number(q.get('lean') ?? 0), vy: action === 'jump' ? 5 : -4, airTime: 0.2, turn: 0, swagger, talking: q.has('talk'), angry: angry || q.has('angry') }, at !== null ? 0.0001 + (h.joints ? 0.2 : 0) : dt);
+    });
+  });
+  return null;
+}
 
 /** Dev-only turntable of every obstacle, vehicle and character (open with ?showroom). */
 function Lineup({ only }: { only: string | null }) {
   const group = useMemo(() => {
     const g = new THREE.Group();
     let x = 0;
+    if (only === 'human') {
+      // ?showroom=human&char=<id>[&outfit=<id>]: the realistic models
+      // char: one id, a comma list or "all"; pose: seconds into the run cycle (idle if absent)
+      const q = new URLSearchParams(location.search);
+      const want = (q.get('char') ?? 'nea').split(',');
+      const cast = want.flatMap((id) => [...CHARACTERS, COBRADORA].filter((k) => id === 'all' || k.id === id));
+      cast.forEach((c, i) => {
+        const outfits = q.has('outfits') ? [undefined, ...(c.outfits ?? []).map((o) => o.id)] : [q.get('outfit') ?? undefined];
+        outfits.forEach((o, j) => {
+          const h = createHuman(c.id, lookFor(c, o));
+          h.root.position.set((i + j) * -0.85, 0, 0);
+          h.root.rotation.y = Number(q.get('turn') ?? 0);
+          g.add(h.root);
+          cast3d.push({ h, a: new Animator(), swagger: c.swagger, angry: c.id === 'cobradora' });
+        });
+      });
+      return g;
+    }
     for (const id of Object.keys(OBSTACLES).filter((k) => !only || k === only)) {
       const o = createObstacle(id, 0, 1, 1);
       const m = buildObstacleModel(o);
@@ -86,11 +124,12 @@ export function Showroom() {
   const ty = Number(q.get('ty') ?? 1);
   const cam: [number, number, number] = [tx + Math.sin(yaw) * dist, ty + dist * 0.2, tz - Math.cos(yaw) * dist];
   return (
-    <Canvas shadows camera={{ position: cam, fov: 45 }} style={{ position: 'fixed', inset: 0, background: '#9ec5e8' }}>
+    <Canvas shadows dpr={1} camera={{ position: cam, fov: only === 'human' ? 32 : 45 }} style={{ position: 'fixed', inset: 0, background: '#9ec5e8' }}>
       <EnvironmentReflections />
       <hemisphereLight args={['#dfefff', '#6b5a45', 0.7]} />
       <directionalLight position={[20, 30, -15]} intensity={2.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-80} shadow-camera-right={80} shadow-camera-top={40} shadow-camera-bottom={-40} />
       <Lineup only={only} />
+      <Animate />
       <OrbitControls target={[tx, Number(q.get('ty') ?? (only === 'motos' ? 0.7 : 1)), tz]} makeDefault />
     </Canvas>
   );

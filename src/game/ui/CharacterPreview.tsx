@@ -2,45 +2,30 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { buildHumanoid } from '../characters/buildHumanoid';
+import { createHuman } from '../characters/human';
+import { Animator } from '../player/PlayerAnimation';
 import type { CharacterLook } from '../data/characters';
 import { EnvironmentReflections } from '../world/EnvironmentReflections';
 import { useGame } from '../core/GameState';
 
 /** The character on a turntable, breathing and glancing around while it waits. */
-function Figure({ look }: { look: CharacterLook }) {
-  const rig = useMemo(() => buildHumanoid(look), [look]);
-  const t0 = useRef(Math.random() * 10);
+function Figure({ id, look, swagger }: { id: string; look: CharacterLook; swagger: number }) {
+  const human = useMemo(() => createHuman(id, look), [id, look]);
+  const animator = useMemo(() => new Animator(), []);
   useEffect(() => {
-    rig.root.rotation.y = Math.PI; // the rig faces -Z; turn it towards the camera
-  }, [rig]);
+    human.root.rotation.y = Math.PI; // models face -Z; turn it towards the camera
+  }, [human]);
   useFrame((_, dt) => {
-    const t = (t0.current += dt);
-    const breath = Math.sin(t * 1.8);
-    rig.body.position.y = breath * 0.006;
-    rig.torso.rotation.x = -0.02 + breath * 0.012;
-    rig.head.rotation.y = Math.sin(t * 0.55) * 0.35;
-    rig.head.rotation.x = Math.sin(t * 0.8) * 0.04;
-    rig.shoulderL.rotation.z = -0.07 - breath * 0.015;
-    rig.shoulderR.rotation.z = 0.07 + breath * 0.015;
-    rig.elbowL.rotation.x = -0.12;
-    rig.elbowR.rotation.x = -0.12;
-    rig.hips.rotation.y = Math.sin(t * 0.45) * 0.04;
-    // an occasional eyebrow raise
-    const raise = Math.max(0, Math.sin(t * 0.9) - 0.92) * 0.25;
-    for (const brow of [rig.browL, rig.browR]) {
-      brow.userData.baseY ??= brow.position.y;
-      brow.position.y = (brow.userData.baseY as number) + raise;
-    }
+    animator.update(human, { action: 'idle', speed: 0, lean: 0, vy: 0, airTime: 0, turn: 0, swagger, talking: false }, dt);
   });
-  return <primitive object={rig.root} />;
+  return <primitive object={human.root} />;
 }
 
 /**
  * Small 3D viewer for the characters screen: drag to turn the character, pinch or scroll
  * to zoom; it slowly spins on its own until touched.
  */
-export function CharacterPreview({ look, title, subtitle, perk, locked }: { look: CharacterLook; title: string; subtitle?: string; perk?: string; locked?: boolean }) {
+export function CharacterPreview({ id, swagger = 1, look, title, subtitle, perk, locked }: { id: string; swagger?: number; look: CharacterLook; title: string; subtitle?: string; perk?: string; locked?: boolean }) {
   // stop spinning while the player turns it by hand; pick it up again after a while
   const [spin, setSpin] = useState(true);
   const quality = useGame((s) => s.save.settings.quality);
@@ -63,7 +48,7 @@ export function CharacterPreview({ look, title, subtitle, perk, locked }: { look
         <hemisphereLight args={['#fff4e0', '#6b5a45', 0.6]} />
         <directionalLight position={[2.5, 4, 3]} intensity={2.4} castShadow shadow-mapSize={[1024, 1024]} />
         <directionalLight position={[-3, 2, -2]} intensity={0.8} color="#bcd2ff" />
-        <Figure look={look} />
+        <Figure id={id} look={look} swagger={swagger} />
         <ContactShadows position={[0, 0.001, 0]} opacity={0.55} scale={3} blur={2.2} far={1.5} />
         <OrbitControls
           ref={controls}

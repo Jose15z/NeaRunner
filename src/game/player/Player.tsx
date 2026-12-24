@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { engine, useGame } from '../core/GameState';
-import { buildHumanoid } from '../characters/buildHumanoid';
+import { createHuman } from '../characters/human';
 import { buildCableRig, buildMoto } from '../characters/buildVehicles';
 import { characterById, lookFor, MOTO_SKINS } from '../data/characters';
 import { Animator } from './PlayerAnimation';
@@ -15,7 +15,7 @@ export function Player() {
   const motoId = useGame((s) => s.save.selectedMoto);
   const outfitId = useGame((s) => s.save.selectedOutfits[charId]);
   const def = characterById(charId);
-  const rig = useMemo(() => buildHumanoid(lookFor(def, outfitId)), [def, outfitId]);
+  const rig = useMemo(() => createHuman(def.id, lookFor(def, outfitId)), [def, outfitId]);
   const moto = useMemo(() => {
     const skin = MOTO_SKINS.find((m) => m.id === motoId) ?? MOTO_SKINS[0];
     return buildMoto(skin.color, skin.accent, skin.decal, skin.decalColor, skin.extras, skin.rims);
