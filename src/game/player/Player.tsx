@@ -5,6 +5,7 @@ import { engine, useGame } from '../core/GameState';
 import { createHuman } from '../characters/human';
 import { buildCableRig, buildMoto } from '../characters/buildVehicles';
 import { characterById, lookFor, MOTO_SKINS } from '../data/characters';
+import { bubbleMaterial } from '../world/propModels';
 import { Animator } from './PlayerAnimation';
 import { deriveAction } from './PlayerController';
 import { isTalking } from '../core/talk';
@@ -22,6 +23,8 @@ export function Player() {
   }, [motoId]);
   const cable = useMemo(() => buildCableRig(), []);
   const animator = useMemo(() => new Animator(), []);
+
+  const bubble = useMemo(() => bubbleMaterial('#ff9d2e'), []);
 
   const root = useRef<THREE.Group>(null!);
   const lean = useRef<THREE.Group>(null!);
@@ -83,7 +86,7 @@ export function Player() {
     const t = performance.now() / 1000;
     shield.current.visible = e.powers.shield && e.status !== 'menu';
     shield.current.scale.setScalar(1 + Math.sin(t * 6) * 0.04);
-    shield.current.rotation.y = t;
+    bubble.uniforms.time.value = t;
     const mag = e.powers.has('tarjeta');
     magnet.current.visible = mag;
     if (mag) {
@@ -103,9 +106,8 @@ export function Player() {
         </group>
       </group>
       <primitive object={cable} />
-      <mesh ref={shield} position={[0, 1, 0]}>
-        <icosahedronGeometry args={[1.25, 1]} />
-        <meshStandardMaterial color="#ffb347" emissive="#ff8c00" emissiveIntensity={0.6} transparent opacity={0.28} wireframe />
+      <mesh ref={shield} position={[0, 0.95, 0]} material={bubble} renderOrder={5}>
+        <sphereGeometry args={[1.12, 40, 28]} />
       </mesh>
       <mesh ref={magnet} position={[0, 1.0, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[1.4, 0.05, 6, 40]} />
