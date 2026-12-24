@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GEO, mat, roundPolygon, smoothNormals } from '../world/assets';
 import { patternTexture } from '../world/textures';
+import { gondola } from '../world/propModels';
 import { loftProfile, type LoftOpts } from '../world/loft';
 import { brushedMetal, carPaint, chrome, plastic as plasticM, rubber as rubberM } from '../world/vehicleMaterials';
 import type { MotoDecal, MotoExtra } from '../data/characters';
@@ -486,15 +487,10 @@ export function buildCableRig() {
   const g = new THREE.Group();
   m(g, GEO.rbox, '#333', [0.9, 0.05, 0.05], [0, 0, 0], { metal: 0.7, rough: 0.3 });
   m(g, GEO.rbox, '#555', [0.05, 0.5, 0.05], [0, 0.25, 0]);
-  const cabin = new THREE.Group();
-  cabin.position.y = 1.3;
-  m(cabin, GEO.rbox, '#f2b705', [1.9, 1.5, 1.9], [0, 0, 0], { rough: 0.3 });
-  m(cabin, GEO.rbox, '#0f172a', [1.95, 0.6, 1.95], [0, 0.15, 0], { rough: 0.05, metal: 0.4 });
-  m(cabin, GEO.rbox, '#eee', [2.0, 0.12, 2.0], [0, 0.8, 0]);
-  m(cabin, GEO.rbox, '#777', [0.08, 1.2, 0.08], [0, 1.4, 0]);
-  m(cabin, GEO.rbox, '#444', [0.4, 0.25, 0.6], [0, 2.0, 0]);
+  const cabin = gondola('#e9ab12');
+  cabin.position.y = 1.4;
   g.add(cabin);
   // short stretch of cable just around the gondola
-  m(g, GEO.rbox, '#111', [0.04, 0.04, 14], [0, 3.4, 0]);
+  m(g, GEO.rbox, '#111', [0.04, 0.04, 14], [0, 3.6, 0]);
   return g;
 }
