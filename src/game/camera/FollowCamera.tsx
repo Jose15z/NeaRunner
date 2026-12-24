@@ -67,7 +67,8 @@ export function FollowCamera() {
       fov = 62 + Math.max(0, e.speed - 14) * 0.45 + flying * 8 + (e.onMoto ? 3 : 0);
     }
 
-    if (!init.current) {
+    // first frame, or the player is suddenly somewhere else (a new run): cut instead of flying across the city
+    if (!init.current || camera.position.distanceToSquared(desiredPos) > 40 * 40) {
       init.current = true;
       camera.position.copy(desiredPos);
       look.current.copy(desiredLook);
