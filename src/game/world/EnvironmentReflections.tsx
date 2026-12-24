@@ -17,29 +17,27 @@ function buildEnvScene(z: ZoneDef) {
   const horizon = new THREE.Color(z.sky[1]);
   const night = !!z.night;
 
+  // The sun (or moon) is a soft glow in the sky, not a tiny blinding disk: the prefilter samples
+  // the map sparsely and a disk leaves hard arcs on skin and cloth. The sharp highlight of the
+  // sun already comes from the directional light.
+  const a = z.sunAngle;
+  const sunDir = new THREE.Vector3(Math.cos(a) * 30, Math.sin(a) * 45 + 10, 20).normalize();
+  const sunColor = new THREE.Color(z.sun).multiplyScalar(night ? 0.5 : 2.2 * z.sunIntensity);
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(50, 48, 24),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
-      uniforms: { top: { value: top }, horizon: { value: horizon }, ground: { value: new THREE.Color(z.mountain).multiplyScalar(0.35) } },
+      uniforms: { top: { value: top }, horizon: { value: horizon }, ground: { value: new THREE.Color(z.mountain).multiplyScalar(0.35) }, sunDir: { value: sunDir }, sunColor: { value: sunColor } },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 ground; varying vec3 vDir;
+      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 ground; uniform vec3 sunDir; uniform vec3 sunColor; varying vec3 vDir;
         void main(){ float h = vDir.y; vec3 c = h > 0.0 ? mix(horizon, top, pow(h, 0.5)) : mix(horizon * 0.8, ground, smoothstep(0.0, 0.25, -h));
+          float d = max(dot(normalize(vDir), sunDir), 0.0);
+          c += sunColor * (pow(d, 24.0) + 0.25 * pow(d, 5.0));
           gl_FragColor = vec4(c, 1.0); }`,
     }),
   );
   s.add(sky);
-
-  // sun (or moon) disk: the bright spot that makes highlights on paint and chrome
-  const a = z.sunAngle;
-  const sunDir = new THREE.Vector3(Math.cos(a) * 30, Math.sin(a) * 45 + 10, 20).normalize();
-  const sun = new THREE.Mesh(
-    new THREE.SphereGeometry(night ? 1.2 : 3, 16, 8),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(z.sun).multiplyScalar(night ? 2 : 12 * z.sunIntensity) }),
-  );
-  sun.position.copy(sunDir).multiplyScalar(44);
-  s.add(sun);
 
   // street-level surroundings: asphalt below, building blocks with lit windows at night
   const asphalt = new THREE.Mesh(new THREE.CircleGeometry(48, 32), new THREE.MeshBasicMaterial({ color: night ? '#0b0c10' : '#3a3b3e' }));
@@ -83,7 +81,7 @@ export function EnvironmentReflections({ intensity = 0.85 }: { intensity?: numbe
     if (!pmrem.current || zone.current === engine.zone) return;
     zone.current = engine.zone;
     const envScene = buildEnvScene(ZONES[engine.zone]);
-    const rt = pmrem.current.fromScene(envScene, 0.02);
+    const rt = pmrem.current.fromScene(envScene, 0.035);
     envScene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) {
