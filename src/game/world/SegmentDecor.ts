@@ -34,9 +34,10 @@ const RH = CONFIG.roadHalfWidth;
 const SW = CONFIG.sidewalkWidth;
 const EDGE = RH + SW; // outer edge of the sidewalk
 const CURB = 0.18;
+const FRUIT = new THREE.SphereGeometry(1, 8, 6);
 const frame = makeFrame();
 
-const GUAYACAN = ['#ffd21f', '#ff8fc7', '#f9e04c', '#ff6fb1'];
+const GUAYACAN = ['#ffcf1a', '#ff9fd0', '#ffe04a', '#f884bd'];
 const LEAF = ['#5f8f3a', '#4f7f35', '#6f9a3f', '#3f7031'];
 const PALM = ['#5d8a3c', '#4f7d38', '#739a46'];
 
@@ -556,9 +557,15 @@ function storefront(props: MeshBuilder, glow: MeshBuilder, seg: TrackSegment, s:
     props.addLocal(seg, GEO.box, s, fx, 1.25, [0.04, 2.5, ww], '#1d1f24');
     props.addLocal(seg, GEO.box, s, fx - sgn * 0.05, 2.55, [0.08, 0.1, ww + 0.1], '#c0c4c8');
     for (const dz of [-ww / 2, ww / 2]) props.addLocal(seg, GEO.box, s + dz, fx - sgn * 0.05, 1.25, [0.08, 2.5, 0.1], '#c0c4c8');
-    const goods = ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#f97316', '#ffffff'];
+    // wooden crates of fruit tilted towards the street
+    const fruit = ['#d8402c', '#eab024', '#6f9f35', '#e8812a', '#8c3a5a', '#b9c94a'];
     for (let k = 0; k < 4; k++) {
-      props.addLocal(seg, GEO.box, s - ww * 0.35 + k * 0.45, fx - sgn * 0.45, CURB + 0.3, [0.5, 0.6, 0.4], rng.pick(goods));
+      const cs = s - ww * 0.36 + k * 0.56;
+      const cx = fx - sgn * 0.5;
+      const color = rng.pick(fruit);
+      props.addLocal(seg, GEO.box, cs, cx, CURB + 0.22, [0.5, 0.44, 0.5], '#8f6d47');
+      for (const [dx, ds] of [[0.27, 0], [-0.27, 0], [0, 0.27], [0, -0.27]]) props.addLocal(seg, GEO.box, cs + ds, cx + dx, CURB + 0.52, [dx ? 0.03 : 0.56, 0.16, ds ? 0.03 : 0.56], '#a98357');
+      for (let f = 0; f < 9; f++) props.addLocal(seg, FRUIT, cs - 0.16 + (f % 3) * 0.16, cx - 0.16 + Math.floor(f / 3) * 0.16, CURB + 0.54 + rng.range(0, 0.05), [0.095, 0.09, 0.095], shade(color, rng.range(0.85, 1.1)));
     }
     if (night) glow.addLocal(seg, GEO.box, s, fx - sgn * 0.02, 1.4, [0.02, 1.9, ww * 0.9], '#ffe2b0');
   }
