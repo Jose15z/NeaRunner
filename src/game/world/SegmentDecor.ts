@@ -9,6 +9,15 @@ import { makeFrame, type TrackSegment } from './TrackSegment';
 import { PEOPLE, type Bystander } from '../characters/crowd';
 import { mergeFoliage, treeModel, TREE_VARIANTS, type TreeKind, type TreePlacement } from './foliage';
 
+export interface Stand {
+  kind: 'stall' | 'cafe';
+  variant: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
 export interface DecorGeometry {
   road: THREE.BufferGeometry;
   roadKind: 'asphalt' | 'rails' | 'stairs';
@@ -24,6 +33,7 @@ export interface DecorGeometry {
   fronds: THREE.BufferGeometry | null;
   /** passers-by, vendors and neighbours on the sidewalks */
   people: Bystander[];
+  stands: Stand[];
   /** anchors for animated things (metro trains on viaduct, cable cabins) */
   viaduct: { x: number; y: number } | null;
   cableLine: { x: number; y: number } | null;
@@ -54,6 +64,8 @@ const LEAF = ['#5f8f3a', '#4f7f35', '#6f9a3f', '#3f7031'];
 const PALM = ['#5d8a3c', '#4f7d38', '#739a46'];
 
 /** Plants a tree at (s, x) of the segment. */
+/** A stall or café table on the sidewalk. */
+type Stander = (kind: Stand['kind'], s: number, x: number) => void;
 /** Puts somebody at (s, x); by default facing the road. */
 type Greeter = (s: number, x: number, yaw?: number) => void;
 type Planter = (kind: TreeKind, s: number, x: number, scale: number, color: string) => void;
@@ -85,6 +97,12 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
   const glow = new MeshBuilder();
   const trees: TreePlacement[] = [];
   const people: Bystander[] = [];
+  const stands: Stand[] = [];
+  const stand: Stander = (kind, s, x) => {
+    if (stands.length >= 3) return; // detailed models: a few per block are enough
+    seg.sample(s, frame);
+    stands.push({ kind, variant: rng.int(0, 5), x: frame.x + frame.rx * x, y: frame.y + CURB, z: frame.z + frame.rz * x, yaw: frame.heading + (x < 0 ? -Math.PI / 2 : Math.PI / 2) });
+  };
   // x < 0 is the left sidewalk: people look at the street, walk along it or chat
   const person: Greeter = (s, x, yaw) => {
     seg.sample(s, frame);
@@ -242,7 +260,7 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
         s += width + rng.range(0.3, 1.5);
       }
     }
-    sidewalkProps(props, glow, graffiti, seg, rng, zone, density, plant, person);
+    sidewalkProps(props, glow, graffiti, seg, rng, zone, density, plant, person, stand);
   }
 
   // metro viaduct in the Metro zone (elevated line beside the road, like Medellín's Line A)
@@ -281,6 +299,7 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
     leaves: crowns.spray,
     fronds: crowns.frond,
     people,
+    stands,
     road,
     roadKind,
     sidewalk: side.build(),
@@ -430,7 +449,7 @@ function hillsideHouses(
   }
 }
 
-function sidewalkProps(props: MeshBuilder, glow: MeshBuilder, graffiti: MeshBuilder, seg: TrackSegment, rng: Random, zone: ZoneDef, density: number, plant: Planter, person: Greeter) {
+function sidewalkProps(props: MeshBuilder, glow: MeshBuilder, graffiti: MeshBuilder, seg: TrackSegment, rng: Random, zone: ZoneDef, density: number, plant: Planter, person: Greeter, stand: Stander) {
   const L = seg.length;
   const z = zone.id;
   const step = 11 / density;
@@ -465,16 +484,13 @@ function sidewalkProps(props: MeshBuilder, glow: MeshBuilder, graffiti: MeshBuil
       } else if (r < 0.75 && (z === 'centro' || z === 'tranvia')) {
         // street vendor: umbrella + cart
         const vx = sgn * (EDGE - 1.2);
-        props.addLocal(seg, GEO.box, s, vx, CURB + 0.5, [1.0, 1.0, 1.6], '#c0392b');
-        props.addLocal(seg, GEO.cylLow, s, vx, CURB + 1.6, [0.04, 2.2, 0.04], '#444');
-        props.addLocal(seg, GEO.cone, s, vx, CURB + 2.7, [1.3, 0.5, 1.3], rng.pick(['#ffd23f', '#ff5d8f', '#3ec1d3', '#ffffff']));
+        stand('stall', s, vx);
         person(s + 1.3, vx);
       } else if (r < 0.85 && (z === 'poblado' || z === 'tranvia')) {
         // café tables with parasols
         const cx = sgn * (EDGE - 1.2);
-        props.addLocal(seg, GEO.cyl, s, cx, CURB + 0.4, [0.5, 0.06, 0.5], '#eeeeee');
-        props.addLocal(seg, GEO.cylLow, s, cx, CURB + 1.2, [0.04, 2.2, 0.04], '#444');
-        props.addLocal(seg, GEO.cone, s, cx, CURB + 2.3, [1.1, 0.4, 1.1], rng.pick(NEON));
+        stand('cafe', s, cx);
+        if (rng.chance(0.6)) person(s + 1.2, cx);
       } else if (r < (z === 'comuna13' ? 0.78 : 0.92)) {
         const px = sgn * (EDGE - rng.range(0.6, 1.9));
         const mood = rng.next();

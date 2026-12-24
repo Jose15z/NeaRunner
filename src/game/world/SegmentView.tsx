@@ -1,9 +1,10 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { buildDecor } from './SegmentDecor';
+import { buildDecor, type Stand } from './SegmentDecor';
 import { roadMaterial, worldMaterials } from './materials';
 import { crowdMaterial, loadCrowd, mergeCrowd, type Bystander } from '../characters/crowd';
+import { cafe, stall } from '../obstacles/streetModels';
 import { foliageMaterials } from './foliage';
 import { makeFrame, type TrackSegment } from './TrackSegment';
 import { ZONES } from '../data/levels';
@@ -50,6 +51,9 @@ export const SegmentView = memo(function SegmentView({ seg, quality }: { seg: Tr
       {decor.glow && <mesh geometry={decor.glow} material={mats.glow} />}
       {decor.leaves && <mesh geometry={decor.leaves} material={foliageMaterials().spray} castShadow={shadows} receiveShadow />}
       {decor.fronds && <mesh geometry={decor.fronds} material={foliageMaterials().frond} castShadow={shadows} receiveShadow />}
+      {decor.stands.map((d, i) => (
+        <StandView key={i} stand={d} />
+      ))}
       {decor.people.length > 0 && <Crowd people={decor.people} shadows={shadows} />}
       {decor.water && <Water seg={seg} />}
       <SegmentObstacles seg={seg} shadows={shadows} />
@@ -62,6 +66,11 @@ export const SegmentView = memo(function SegmentView({ seg, quality }: { seg: Tr
     </group>
   );
 });
+
+function StandView({ stand: d }: { stand: Stand }) {
+  const model = useMemo(() => (d.kind === 'cafe' ? cafe(d.variant) : stall(d.variant)), [d]);
+  return <primitive object={model} position={[d.x, d.y, d.z]} rotation={[0, d.yaw, 0]} />;
+}
 
 /** Everybody on the sidewalks of the segment in one draw call. */
 function Crowd({ people, shadows }: { people: Bystander[]; shadows: boolean }) {
@@ -146,7 +155,7 @@ function SegmentObstacles({ seg, shadows }: { seg: TrackSegment; shadows: boolea
         model.rotation.z = k * 2.5 * (o.lane === 0 ? 1 : -1);
         if (k >= 1) model.visible = false;
       }
-      if (model.userData.wag) model.userData.wag.rotation.z = Math.sin(t * 14) * 0.6;
+      if (model.userData.wag) model.userData.wag.rotation.z = Math.sin(t * 9) * 0.025; // happy to see you
       if (model.userData.dance) {
         // sways and hops to the beat
         const d = model.userData.dance as THREE.Object3D;
