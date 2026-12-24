@@ -14,7 +14,13 @@ export interface Bystander {
   scale: number;
 }
 
+/** Seated people (origin at the hips) and street dogs that live in the same file. */
+const EXTRAS = { moto1: 'person10', moto2: 'person11', bici1: 'person12', bici2: 'person13', dog0: 'dog0', dog1: 'dog1', dog2: 'dog2', dog3: 'dog3' };
+type Extra = keyof typeof EXTRAS;
+
+let file: Promise<THREE.Group> | null = null;
 let people: Promise<THREE.BufferGeometry[]> | null = null;
+const extras = new Map<Extra, Promise<THREE.BufferGeometry>>();
 
 /** Plain float copy without quantization, so several people can be merged and moved. */
 function unpack(mesh: THREE.Mesh) {
@@ -30,12 +36,18 @@ function unpack(mesh: THREE.Mesh) {
   return g.applyMatrix4(mesh.matrixWorld);
 }
 
-export function loadCrowd() {
-  people ??= new GLTFLoader()
+function load() {
+  file ??= new GLTFLoader()
     .setMeshoptDecoder(MeshoptDecoder)
     .loadAsync(`${import.meta.env.BASE_URL}characters/crowd.glb`)
-    .then((g) => Array.from({ length: PEOPLE }, (_, i) => unpack(g.scene.getObjectByName(`person${i}`) as THREE.Mesh)));
-  people.catch(() => (people = null)); // try again with the next segment
+    .then((g) => g.scene);
+  file.catch(() => (file = null)); // try again with the next segment
+  return file;
+}
+
+export function loadCrowd() {
+  people ??= load().then((g) => Array.from({ length: PEOPLE }, (_, i) => unpack(g.getObjectByName(`person${i}`) as THREE.Mesh)));
+  people.catch(() => (people = null));
   return people;
 }
 
@@ -58,13 +70,30 @@ export function mergeCrowd(all: THREE.BufferGeometry[], list: Bystander[]) {
   return g;
 }
 
-/** A single person for obstacles and stalls; appears as soon as the file is ready. */
-export function bystander(who: number) {
+function appear(geometry: Promise<THREE.BufferGeometry>) {
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), crowdMaterial());
   mesh.castShadow = true;
-  loadCrowd().then(
-    (all) => (mesh.geometry = all[who % all.length]),
-    () => {},
+  mesh.visible = false; // drawing it without normals would leave the shared material flat-shaded
+  geometry.then(
+    (g) => {
+      mesh.geometry = g;
+      mesh.visible = true;
+    },
+    () => {}, // the obstacle still works without its person
   );
   return mesh;
+}
+
+/** A single person for obstacles and stalls; appears as soon as the file is ready. */
+export const bystander = (who: number) => appear(loadCrowd().then((all) => all[who % all.length]));
+
+/** Somebody seated on a moto or a bicycle, or a dog. */
+export function rider(who: Extra) {
+  let g = extras.get(who);
+  if (!g) {
+    g = load().then((scene) => unpack(scene.getObjectByName(EXTRAS[who]) as THREE.Mesh));
+    g.catch(() => extras.delete(who));
+    extras.set(who, g);
+  }
+  return appear(g);
 }
