@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GEO, mat } from '../world/assets';
 import type { Obstacle } from './ObstacleFactory';
 import { bystander } from '../characters/crowd';
+import { coneGeometry, coneMaterial, potholeMaterial, worksSignMaterial } from '../world/propModels';
 import { buildBuseta, buildCar, buildMoto, buildRail } from './vehicles';
 
 /** Procedural, original models for every obstacle. All share cached geometry + materials. */
@@ -24,6 +25,14 @@ function mesh(g: THREE.Group, geo: THREE.BufferGeometry, color: string, sx: numb
   return m;
 }
 
+function cone(g: THREE.Group, x: number, z: number, scale = 1) {
+  const c = new THREE.Mesh(coneGeometry(), coneMaterial());
+  c.position.set(x, 0, z);
+  c.scale.setScalar(scale);
+  c.castShadow = c.receiveShadow = true;
+  g.add(c);
+  box(g, '#24211f', 0.42 * scale, 0.05, 0.42 * scale, x, 0.025, z, { rough: 0.9 });
+}
 
 const CAR_COLORS = ['#e63946', '#f1faee', '#457b9d', '#2a9d8f', '#adb5bd', '#264653', '#6d597a'];
 
@@ -82,11 +91,7 @@ export function buildObstacleModel(o: Obstacle): THREE.Group {
       break;
     }
     case 'cono': {
-      for (const x of [-0.65, 0, 0.65]) {
-        mesh(g, GEO.cone, '#ff6a00', 0.25, 0.75, 0.25, x, 0.38, 0);
-        mesh(g, GEO.cyl, '#ffffff', 0.17, 0.12, 0.17, x, 0.45, 0);
-        box(g, '#222', 0.5, 0.04, 0.5, x, 0.02, 0);
-      }
+      [-0.68, 0, 0.68].forEach((x, i) => cone(g, x, i === 1 ? -0.12 : 0.08, 1.08));
       break;
     }
     case 'caja': {
@@ -125,13 +130,20 @@ export function buildObstacleModel(o: Obstacle): THREE.Group {
       break;
     }
     case 'hueco': {
-      const hole = mesh(g, GEO.cyl, '#0b0b0b', w * 0.42, 0.02, d * 0.42, 0, 0.02, 0, { rough: 1 });
-      hole.castShadow = false;
-      mesh(g, GEO.torus, '#3a3a3a', w * 0.42, d * 0.42, 0.12, 0, 0.04, 0).rotation.x = Math.PI / 2;
-      mesh(g, GEO.cone, '#ff6a00', 0.18, 0.6, 0.18, -w * 0.48, 0.3, -d * 0.45);
-      mesh(g, GEO.cone, '#ff6a00', 0.18, 0.6, 0.18, w * 0.48, 0.3, -d * 0.45);
-      // a little sign on a stick
-      box(g, '#ffd21f', 0.6, 0.45, 0.04, w * 0.48, 0.9, -d * 0.45);
+      const hole = new THREE.Mesh(GEO.plane, potholeMaterial());
+      hole.scale.set(w * 1.08, d * 1.08, 1);
+      hole.rotation.set(-Math.PI / 2, 0, v * 0.9);
+      hole.position.y = 0.012;
+      hole.receiveShadow = true;
+      g.add(hole);
+      cone(g, -w * 0.5, -d * 0.48);
+      // the sign the neighbours put up
+      mesh(g, GEO.cylLow, '#7b7f85', 0.02, 1.05, 0.02, w * 0.48, 0.52, -d * 0.46, { metal: 0.6, rough: 0.4 });
+      const sign = new THREE.Mesh(GEO.plane, worksSignMaterial());
+      sign.scale.set(0.72, 0.72, 1);
+      sign.position.set(w * 0.48, 1.08, -d * 0.46 + 0.03);
+      sign.castShadow = true;
+      g.add(sign);
       break;
     }
     case 'valla': {
