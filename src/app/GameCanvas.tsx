@@ -8,6 +8,7 @@ import { Player } from '../game/player/Player';
 import { Pursuer } from '../game/enemies/Pursuer';
 import { FollowCamera } from '../game/camera/FollowCamera';
 import { Particles } from '../game/effects/Particles';
+import { Rain } from '../game/effects/Rain';
 import { PostFX } from '../game/effects/PostFX';
 
 /** The 3D scene. Quality setting controls pixel ratio, shadows and the post-processing (antialiasing, AO). */
@@ -46,6 +47,7 @@ export function GameCanvas() {
       <Player />
       <Pursuer />
       <Particles />
+      {quality !== 'low' ? <Rain drops={quality === 'high' ? 2600 : 1400} /> : <Rain drops={600} />}
       <FollowCamera />
       <PostFX quality={quality} />
     </Canvas>
