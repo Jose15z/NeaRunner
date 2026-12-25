@@ -134,7 +134,7 @@ const ALLOY = (() => {
     h.closePath();
     s.holes.push(h);
   }
-  return new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 20 }).rotateX(-Math.PI / 2);
+  return new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 9 }).rotateX(-Math.PI / 2);
 })();
 
 function wheel(g: THREE.Object3D, x: number, y: number, z: number, r: number, width: number, hubColor = '#b9bec4') {
