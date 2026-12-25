@@ -96,6 +96,26 @@ class AudioManagerImpl {
     this.intensity = v;
   }
 
+  private rainGain: GainNode | null = null;
+  /** Steady shower: low-passed noise that fades in and out. */
+  rain(on: boolean) {
+    const ctx = this.ctx;
+    if (!ctx || !this.noiseBuf || (!on && !this.rainGain)) return;
+    if (!this.rainGain) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 2600;
+      this.rainGain = ctx.createGain();
+      this.rainGain.gain.value = 0;
+      src.connect(f).connect(this.rainGain).connect(Howler.masterGain ?? ctx.destination);
+      src.start();
+    }
+    this.rainGain.gain.setTargetAtTime(on ? this.sfxVol * 0.1 : 0, ctx.currentTime, 1.2);
+  }
+
   setDanger(v: number) {
     this.danger = v;
   }
