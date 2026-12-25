@@ -3,7 +3,7 @@ import { rider } from '../characters/crowd';
 import { carBody } from './bodywork';
 import { GEO, mat, roundPolygon, smoothNormals } from '../world/assets';
 import { loftProfile, type LoftOpts } from '../world/loft';
-import { brushedMetal, carPaint, chrome, glass, plastic, rubber } from '../world/vehicleMaterials';
+import { brushedMetal, carPaint, chrome, plastic, rubber } from '../world/vehicleMaterials';
 
 /**
  * Street vehicles modelled on what actually drives through Medellín: small yellow
@@ -93,7 +93,6 @@ function add(g: THREE.Object3D, geo: THREE.BufferGeometry, material: THREE.Mater
 }
 
 const paint = (c: string) => carPaint(c);
-const GLASS = () => glass('#1f2d3a');
 const TRIM = () => plastic('#18191b', 0.95);
 const CHROME = () => chrome('#d6dade', 0.08);
 const RUBBER = () => rubber();
@@ -479,6 +478,69 @@ function railSideTexture(tram: boolean) {
   });
 }
 
+function railFrontTexture(tram: boolean) {
+  return canvasTexture(`rail-front-${tram}`, 512, 512, (g) => {
+    g.fillStyle = tram ? '#f7f8f9' : '#ccd1d6';
+    g.fillRect(0, 0, 512, 512);
+    // black mask with the display on top and one wide pane
+    g.fillStyle = '#0a0c0e';
+    g.beginPath();
+    g.roundRect(22, 24, 468, 292, [54, 54, 40, 40]);
+    g.fill();
+    g.fillStyle = '#ff9d00';
+    g.font = 'bold 34px "Arial Narrow", Arial, sans-serif';
+    g.textAlign = 'center';
+    g.fillText(tram ? 'ORIENTE' : 'NIQUÍA', 256, 68);
+    pane(g, 40, 86, 432, 214, [18, 18, 30, 30]);
+    g.strokeStyle = '#050607';
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(256, 316);
+    g.lineTo(148, 168);
+    g.stroke();
+    // stripes at the height of the ones on the sides
+    g.fillStyle = tram ? '#0f8a3c' : '#159447';
+    g.fillRect(0, 336, 512, tram ? 26 : 20);
+    g.fillStyle = tram ? '#b6d433' : '#f2c300';
+    g.fillRect(0, tram ? 366 : 360, 512, 9);
+    for (const sx of [-1, 1]) {
+      g.fillStyle = '#14171a';
+      g.beginPath();
+      g.roundRect(256 + sx * 168 - 62, 392, 124, 46, 22);
+      g.fill();
+      for (const [dx, r, col] of [[24, 17, '#fffbe6'], [-14, 12, '#eef2f4'], [-42, 9, '#d0342b']] as const) {
+        g.fillStyle = col;
+        g.beginPath();
+        g.arc(256 + sx * (168 + dx), 415, r, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    // coupler flap
+    g.fillStyle = '#2b2f33';
+    g.beginPath();
+    g.roundRect(186, 448, 140, 64, 10);
+    g.fill();
+  });
+}
+
+/** Front end of a train: a soft box whose face leans back and narrows. */
+function railNose(w: number, h: number, d: number) {
+  const key = `rail-nose-${w.toFixed(2)}-${h.toFixed(2)}-${d.toFixed(2)}`;
+  let geo = geoCache.get(key);
+  if (geo) return geo;
+  geo = new RoundedBoxGeometry(w, h, d, 6, 0.24);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const front = 0.5 - p.getZ(i) / d; // 1 at the nose
+    const up = p.getY(i) / h + 0.5;
+    p.setZ(i, p.getZ(i) + front * d * 0.42 * up);
+    p.setX(i, p.getX(i) * (1 - 0.07 * front));
+  }
+  geo = smoothNormals(geo, 50);
+  geoCache.set(key, geo);
+  return geo;
+}
+
 /** Multi-car Metro train or tram. Front faces -z; roof at `top` is walkable. */
 export function buildRail(w: number, d: number, top: number, tram: boolean) {
   const g = new THREE.Group();
@@ -492,13 +554,8 @@ export function buildRail(w: number, d: number, top: number, tram: boolean) {
   const side = texMat(`rail-side-${tram}`, railSideTexture(tram), bodyCol, { rough: tram ? 0.35 : 0.25, metal: tram ? 0.1 : 0.6 });
   for (let c = 0; c < cars; c++) {
     const z = -d / 2 + noseLen + carLen / 2 + c * (carLen + gap);
-    add(g, GEO.rbox, paint(bodyCol), [0, floor + bodyH / 2, z], [w, bodyH, carLen]);
-    for (const sx of [-1, 1]) {
-      const p = add(g, GEO.plane, side, [sx * (w / 2 + 0.01), floor + bodyH / 2, z], [carLen * 0.99, bodyH * 0.98, 1], [0, (sx * Math.PI) / 2, 0]);
-      p.castShadow = false;
-    }
-    // curved roof edge + roof equipment boxes
-    add(g, GEO.rbox, paint(bodyCol), [0, top - 0.06, z], [w * 0.9, 0.12, carLen * 0.98]);
+    const plain = paint(bodyCol);
+    add(g, shell(w, top - floor, carLen, 0.2), [side, side, plain, plain, plain, plain], [0, (floor + top) / 2, z]);
     add(g, GEO.rbox, mat('#8d949b', { rough: 0.5, metal: 0.5 }), [0, top + 0.12, z], [w * 0.45, 0.24, carLen * 0.25]);
     // underframe and bogies
     add(g, GEO.rbox, mat('#2b2f33', { rough: 0.8 }), [0, floor - 0.2, z], [w * 0.85, 0.4, carLen * 0.9]);
@@ -516,42 +573,9 @@ export function buildRail(w: number, d: number, top: number, tram: boolean) {
   }
   // cab: sloped nose with a big windscreen and headlights
   const zf = -d / 2 + noseLen;
-  const nose = profile(
-    `rail-nose-${tram}`,
-    [
-      [0, floor],
-      [0, top],
-      [-0.25, top - 0.05],
-      [-0.9, floor + bodyH * 0.5],
-      [-0.95, floor],
-    ],
-    w,
-    0.02,
-    { squircle: 6, tumble: 0.12, tuck: 0.02, planTaper: 0.18, endRound: 0.06 },
-  );
-  add(g, nose, paint(tram ? '#f7f8f9' : '#d8dcdf'), [0, 0, zf]);
-  // windscreen lying on the sloped nose
-  const A: [number, number] = [-0.25, top - 0.05];
-  const B: [number, number] = [-0.9, floor + bodyH * 0.5];
-  const dz = B[0] - A[0];
-  const dy = B[1] - A[1];
-  const len = Math.hypot(dz, dy);
-  const n: [number, number] = [dy / len, -dz / len]; // outward (forward and up)
-  const lerp = (t: number, o: number): [number, number] => [A[0] + dz * t + n[0] * o, A[1] + dy * t + n[1] * o];
-  const wind = profile(`rail-wind-${tram}`, [lerp(0.1, 0.025), lerp(0.85, 0.025), lerp(0.85, 0.06), lerp(0.1, 0.06)], w * 0.84, 0.01, false);
-  add(g, wind, GLASS(), [0, 0, zf]);
-  add(g, GEO.rbox, mat(tram ? '#0f8a3c' : '#159447'), [0, floor + bodyH * 0.38, zf - 0.97], [w * 0.95, 0.18, 0.04], [-0.08, 0, 0]);
-  for (const sx of [-1, 1]) add(g, GEO.rbox, HEAD(), [sx * w * 0.34, floor + bodyH * 0.2, zf - 0.99], [0.32, 0.14, 0.04]);
-  // destination display
-  const dest = canvasTexture(`dest-${tram}`, 256, 48, (c) => {
-    c.fillStyle = '#050505';
-    c.fillRect(0, 0, 256, 48);
-    c.fillStyle = '#ff9d00';
-    c.font = 'bold 30px "Arial Narrow", Arial, sans-serif';
-    c.textAlign = 'center';
-    c.fillText(tram ? 'ORIENTE' : 'NIQUÍA', 128, 36);
-  });
-  add(g, GEO.rbox, texMat(`dest-${tram}`, dest, '#111', { emissive: true }), [0, top - 0.2, zf - 0.12], [w * 0.5, 0.2, 0.04]);
+  const skinMat = texMat(`rail-front-${tram}`, railFrontTexture(tram), bodyCol, { rough: 0.22, metal: tram ? 0 : 0.2 });
+  const plain = paint(bodyCol);
+  add(g, railNose(w, top - floor, noseLen + 0.5), [plain, plain, plain, plain, plain, skinMat], [0, (floor + top) / 2, -d / 2 + (noseLen + 0.5) / 2]);
   // pantograph
   const pz = tram ? -d * 0.15 : zf + carLen * 0.5;
   add(g, GEO.rbox, mat('#3b3f44', { metal: 0.6, rough: 0.4 }), [0, top + 0.3, pz], [0.05, 0.05, 1.2], [0.5, 0, 0]);
