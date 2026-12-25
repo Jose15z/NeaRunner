@@ -27,6 +27,7 @@ interface Live {
   far: number;
   sunAngle: number;
   night: number;
+  rain: number;
 }
 
 function target(z: ZoneDef): Live {
@@ -43,6 +44,7 @@ function target(z: ZoneDef): Live {
     far: z.fogFar,
     sunAngle: z.sunAngle,
     night: z.night ? 1 : 0,
+    rain: 0,
   };
 }
 
@@ -171,15 +173,21 @@ export function EnvironmentManager() {
     L.sunAngle += (T.sunAngle - L.sunAngle) * k;
     L.night += (T.night - L.night) * k;
 
+    L.rain += ((engine.raining ? 1 : 0) - L.rain) * k;
+
     const p = engine.viewPlayer;
     const fog = scene.fog as THREE.Fog;
-    fog.color.copy(L.fog);
-    fog.near = L.near;
-    fog.far = L.far;
-    scene.background = L.fog;
+    // a shower greys everything out and brings the horizon closer
+    const grey = L.rain * 0.72;
+    storm.set(L.night > 0.5 ? '#1c1b2c' : '#8f9aa4');
+    fog.color.copy(L.fog).lerp(storm, grey);
+    fog.near = L.near * (1 - L.rain * 0.55);
+    fog.far = L.far * (1 - L.rain * 0.3);
+    scene.background = fog.color;
 
-    skyMat.uniforms.top.value.copy(L.skyTop);
-    skyMat.uniforms.horizon.value.copy(L.skyHorizon);
+    skyMat.uniforms.top.value.copy(L.skyTop).lerp(storm, grey * 0.9);
+    skyMat.uniforms.horizon.value.copy(L.skyHorizon).lerp(storm, grey);
+    skyMat.uniforms.cover.value = 0.25 + L.rain * 0.75;
     skyMat.uniforms.night.value = L.night;
     skyMat.uniforms.time.value += dt;
     windTime.value += dt;
@@ -211,11 +219,11 @@ export function EnvironmentManager() {
     light.target.position.copy(centre);
     light.target.updateMatrixWorld();
     light.color.copy(L.sun);
-    light.intensity = L.sunI;
+    light.intensity = L.sunI * (1 - L.rain * 0.68);
     hemi.current.color.copy(L.ambient);
     hemi.current.groundColor.copy(L.mountain).multiplyScalar(0.6);
     // the environment map now supplies most of the sky light, so the hemisphere only fills
-    hemi.current.intensity = L.ambI * 0.6;
+    hemi.current.intensity = L.ambI * (0.6 + L.rain * 0.22);
   });
 
   return (
@@ -253,6 +261,7 @@ export function EnvironmentManager() {
 
 /** metres covered by the sun's shadow map, centred a little ahead of the player */
 const SHADOW_AREA = 56;
+const storm = new THREE.Color();
 const sunOffset = new THREE.Vector3();
 const tmpCentre = new THREE.Vector3();
 const lightX = new THREE.Vector3();
