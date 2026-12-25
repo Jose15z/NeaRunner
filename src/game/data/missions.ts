@@ -29,5 +29,11 @@ export const MISSIONS: MissionDef[] = [
   { id: 'dodge200', text: 'Esquive 200 obstáculos en total', scope: 'total', target: 200, metric: (s) => s.dodged, reward: 500 },
   { id: 'run3000', text: 'Recorra 3.000 metros en una partida', scope: 'run', target: 3000, metric: (s) => s.distance, reward: 900 },
   { id: 'coins500', text: 'Recoja 500 monedas en una partida', scope: 'run', target: 500, metric: (s) => s.coins, reward: 900 },
-  { id: 'zones6', text: 'Recorra las 6 zonas en una partida', scope: 'run', target: 6, metric: (s) => s.zonesVisited, reward: 1500 },
+  { id: 'zones6', text: 'Recorra 6 zonas en una partida', scope: 'run', target: 6, metric: (s) => s.zonesVisited, reward: 1500 },
+  { id: 'abono3', text: 'Haga 3 abonos a la cuota', scope: 'total', target: 3, metric: (s) => s.payments, reward: 400 },
+  { id: 'roofs10', text: 'Caiga 10 veces en el techo de una buseta, chiva o tren', scope: 'total', target: 10, metric: (s) => s.roofs, reward: 500 },
+  { id: 'rain500', text: 'Corra 500 m bajo el aguacero', scope: 'run', target: 500, metric: (s) => s.rainMetres, reward: 600 },
+  { id: 'clean1000', text: 'Haga 1.000 m sin un solo choque', scope: 'run', target: 1000, metric: (s) => (s.hits === 0 ? s.distance : 0), reward: 700 },
+  { id: 'turns15', text: 'Tome 15 desvíos en una partida', scope: 'run', target: 15, metric: (s) => s.turns, reward: 900 },
+  { id: 'zones8', text: 'Dele la vuelta completa a Medellín: 8 zonas en una partida', scope: 'run', target: 8, metric: (s) => s.zonesVisited, reward: 2500 },
 ];
