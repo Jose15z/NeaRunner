@@ -17,6 +17,12 @@ export interface RunStats {
   pitazos: number;
   empanadasEaten: number;
   zonesVisited: number;
+  /** instalments paid to La Cobradora */
+  payments: number;
+  /** landings on the roof of a bus, train or chiva */
+  roofs: number;
+  /** metres run under the rain */
+  rainMetres: number;
 }
 
 export function emptyStats(): RunStats {
@@ -39,6 +45,9 @@ export function emptyStats(): RunStats {
     pitazos: 0,
     empanadasEaten: 0,
     zonesVisited: 1,
+    payments: 0,
+    roofs: 0,
+    rainMetres: 0,
   };
 }
 
