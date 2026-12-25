@@ -257,6 +257,11 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
         const width = rng.range(6, 11);
         if (s + width > sEnd) break;
         const style = seg.zone;
+        if (style === 'santaelena' && !isJunction && rng.chance(0.72)) {
+          flowerField(props, seg, s, width, sgn, rng, plant);
+          s += width + 0.6;
+          continue;
+        }
         if (style === 'metrocable' || style === 'comuna13') {
           hillsideHouses(facades, walls, props, seg, s, width, sgn, rng, zone, density);
         } else {
@@ -406,6 +411,30 @@ function addBuilding(
     // neon sign
     if (rng.chance(0.6)) glow.addLocal(seg, GEO.box, s + rng.range(-2, 2), sgn * (EDGE + 0.45), rng.range(4, 8), [0.1, 0.6, 2.8], rng.pick(NEON));
   }
+}
+
+const PETALS = ['#e23b5a', '#f5c531', '#f4f1ea', '#e8792b', '#a44fc4', '#f08fb8', '#4f6fd8'];
+/** One bloom: a soft round head, seen from metres away. */
+const BLOOM = new THREE.SphereGeometry(1, 7, 4).scale(1, 0.7, 1);
+/** A flower farm: rows of one colour each behind a wooden fence, with trees at the back. */
+function flowerField(props: MeshBuilder, seg: TrackSegment, s0: number, width: number, sgn: number, rng: Random, plant: Planter) {
+  for (let r = 0; r < 4; r++) {
+    const x = sgn * (EDGE + 1.6 + r * 1.35);
+    const color = rng.pick(PETALS);
+    props.addLocal(seg, GEO.sphereLow, s0 + width / 2, x, 0.02, [0.42, 0.34, width / 2], '#4c6b3a');
+    const n = Math.round(width * 3.4);
+    for (let i = 0; i < n; i++) {
+      const s = s0 + ((i + rng.range(0.1, 0.9)) / n) * width;
+      const edge = Math.abs((s - s0) / width - 0.5) * 2;
+      const size = rng.range(0.07, 0.13);
+      props.addLocal(seg, BLOOM, s, x + rng.range(-0.3, 0.3), 0.12 + 0.3 * Math.sqrt(1 - edge * edge * 0.9) + rng.range(-0.04, 0.05), [size, size, size], shade(color, rng.range(0.82, 1.08)), { rotX: rng.range(-0.35, 0.35), rotZ: rng.range(-0.35, 0.35) });
+    }
+  }
+  for (let s = s0; s <= s0 + width; s += 2) {
+    props.addLocal(seg, GEO.cylLow, Math.min(s, s0 + width), sgn * (EDGE + 0.35), 0.45, [0.05, 1.1, 0.05], '#7b6146');
+  }
+  for (const y of [0.45, 0.82]) props.addLocal(seg, GEO.box, s0 + width / 2, sgn * (EDGE + 0.35), y, [0.04, 0.08, width], '#8d7253');
+  if (rng.chance(0.8)) plant(rng.chance(0.25) ? 'blossom' : 'leafy', s0 + rng.range(1, width - 1), sgn * (EDGE + rng.range(8, 11)), rng.range(1, 1.45), rng.pick(LEAF));
 }
 
 /** Stacked exposed-brick houses climbing the hill (metrocable / comuna 13). */
