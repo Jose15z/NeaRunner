@@ -56,7 +56,7 @@ const TILES = (() => {
 })();
 /** Unit triangular prism that closes the attic under a gabled roof. */
 const GABLE = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0, 1)]), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5);
-const FRUIT = new THREE.SphereGeometry(1, 8, 6);
+const FRUIT = new THREE.SphereGeometry(1, 7, 4);
 const frame = makeFrame();
 
 const GUAYACAN = ['#ffcf1a', '#ff9fd0', '#ffe04a', '#f884bd'];
