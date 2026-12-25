@@ -167,7 +167,7 @@ const FRUIT: [string, [number, number, number]][] = [
 const fruitHeap = once(() => {
   const rng = new Random(8);
   const parts: THREE.BufferGeometry[] = [];
-  const base = new THREE.SphereGeometry(1, 10, 8);
+  const base = new THREE.SphereGeometry(1, 8, 5);
   const col = new THREE.Color();
   FRUIT.forEach(([c, s], k) => {
     for (let i = 0; i < 26; i++) {
