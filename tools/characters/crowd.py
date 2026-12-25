@@ -84,6 +84,24 @@ def sample(name, uv):
     return linear(a[y, x, :3])
 
 
+def scalp(parts):
+    """Under the hair the head takes the hair's colour and sinks a little, so no bald patch shows through."""
+    hair = [x for x in parts if x[0] in ('hair', 'hairTop')]
+    face = next((x for x in parts if x[0] == 'face'), None)
+    brows = next((x for x in parts if x[0] == 'brows'), None)
+    if not hair or face is None or brows is None:
+        return
+    h = np.concatenate([x[1] for x in hair])
+    tone = np.median(np.concatenate([x[3] for x in hair]), 0) * .8
+    _, p, n, c, _ = face
+    near = np.concatenate([np.sqrt(((q[:, None] - h[None]) ** 2).sum(-1)).min(1) for q in np.array_split(p, len(p) // 400 + 1)])
+    top = brows[1][:, 1].max()
+    zone = (p[:, 1] > top + .035) | ((n[:, 2] > .1) & (p[:, 1] > top - .11))
+    k = np.clip((.026 - near) / .012, 0, 1) * zone
+    c += (tone - c) * k[:, None]
+    p -= n * (.006 * k)[:, None]
+
+
 def main():
     b, nodes, gm = B.Glb(), [], []
     for k, (who, skin, pose, extra, col) in enumerate(PEOPLE):
@@ -119,6 +137,7 @@ def main():
                     c = c * np.clip(s / max(np.median(s), .05), .45, 1.5)
             low = min(low, p[:, 1].min())
             parts.append((slot, p, n, c, tri))
+        scalp(parts)
         for slot, p, n, c, tri in parts:
             p = p - (seat if '_seat' in pose else [0, low, 0])
             A = {'POSITION': b.add(p.astype(np.float32), 5126, 'VEC3', 34962), 'NORMAL': b.add(n.astype(np.float32), 5126, 'VEC3', 34962), 'COLOR_0': b.add(np.clip(c, 0, 1).astype(np.float32), 5126, 'VEC3', 34962)}
