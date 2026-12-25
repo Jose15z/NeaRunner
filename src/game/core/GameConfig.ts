@@ -43,8 +43,19 @@ export const CONFIG = {
     moto: 12,
     tarjeta: 10,
     tintico: 12,
+    tenis: 11,
   },
   powerUpgradeStep: 1.6,
+  /** jump speed with the flying sneakers: enough to land on a bus from the street */
+  tenisJump: 1.36,
+  /** metres La Cobradora falls back when she gets an instalment */
+  abonoRelief: 9,
+
+  // Showers
+  rainEvery: [900, 1900],
+  rainLength: [420, 760],
+  /** wet road: slides last longer */
+  wetSlide: 1.25,
 
   zoneLength: 900,
 } as const;
