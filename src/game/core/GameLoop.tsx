@@ -26,6 +26,7 @@ export function GameLoop() {
           announced.current.clear();
           recordAnnounced.current = false;
           AudioManager.setZone('centro');
+          AudioManager.rain(false);
           break;
         case 'coin':
           AudioManager.play('coin', { rate: 1 + Math.min(0.4, (engine.stats.coins % 20) * 0.02), minGap: 45 });
@@ -99,6 +100,10 @@ export function GameLoop() {
         case 'pitazo':
           AudioManager.play('pitazo');
           ui.showToast('¡PIIII! ¡Abran paso!');
+          break;
+        case 'rain':
+          AudioManager.rain(ev.on);
+          ui.showToast(ev.on ? '🌧️ ¡Se largó el aguacero! Piso liso: se desliza más' : '🌤️ Escampó');
           break;
         case 'streak':
           AudioManager.play('streak');
