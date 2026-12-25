@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { buildDecor, type Stand } from './SegmentDecor';
 import { roadMaterial, worldMaterials } from './materials';
 import { crowdMaterial, loadCrowd, mergeCrowd, type Bystander } from '../characters/crowd';
+import { sharedModel } from '../obstacles/fuse';
 import { cafe, stall } from '../obstacles/streetModels';
 import { foliageMaterials } from './foliage';
 import { makeFrame, type TrackSegment } from './TrackSegment';
@@ -68,7 +69,7 @@ export const SegmentView = memo(function SegmentView({ seg, quality }: { seg: Tr
 });
 
 function StandView({ stand: d }: { stand: Stand }) {
-  const model = useMemo(() => (d.kind === 'cafe' ? cafe(d.variant) : stall(d.variant)), [d]);
+  const model = useMemo(() => sharedModel(`${d.kind}|${d.variant % 3}`, () => (d.kind === 'cafe' ? cafe(d.variant) : stall(d.variant))), [d]);
   return <primitive object={model} position={[d.x, d.y, d.z]} rotation={[0, d.yaw, 0]} />;
 }
 

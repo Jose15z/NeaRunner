@@ -3,6 +3,9 @@ import { GEO, mat } from '../world/assets';
 import type { Obstacle } from './ObstacleFactory';
 import { bystander, rider } from '../characters/crowd';
 import { coneGeometry, coneMaterial, potholeMaterial, worksSignMaterial } from '../world/propModels';
+import { buildChiva } from './chiva';
+import { sharedModel } from './fuse';
+import { silleta } from './silleta';
 import { barriers, bins, boxes, cafe, fruitCart, stall } from './streetModels';
 import { buildBicycle, buildBuseta, buildCar, buildMoto, buildRail } from './vehicles';
 
@@ -64,7 +67,16 @@ function billboardTexture() {
   return adTexture;
 }
 
+let adMat: THREE.Material | null = null;
+const adMaterial = (map: THREE.Texture) => (adMat ??= new THREE.MeshStandardMaterial({ map, roughness: 0.6 }));
+
+/** Ready-to-place model; everything of the same kind, variant and size shares its geometry. */
 export function buildObstacleModel(o: Obstacle): THREE.Group {
+  if (o.def.id === 'muro') return build(o); // every wall has its own length
+  return sharedModel(`${o.def.id}|${o.variant}|${o.top.toFixed(2)}`, () => build(o));
+}
+
+function build(o: Obstacle): THREE.Group {
   const g = new THREE.Group();
   const v = o.variant;
   const w = o.halfW * 2;
@@ -95,7 +107,7 @@ export function buildObstacleModel(o: Obstacle): THREE.Group {
       dog.scale.setScalar(1.12);
       dog.rotation.y = v % 2 ? 1.2 : -1.1;
       g.add(dog);
-      g.userData.wag = dog;
+      dog.name = 'wag';
       break;
     }
     case 'torniquete': {
@@ -124,7 +136,7 @@ export function buildObstacleModel(o: Obstacle): THREE.Group {
     case 'valla': {
       for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) box(g, '#4b5563', 0.12, o.top, 0.12, x, o.top / 2, 0);
       const tex = billboardTexture();
-      const board = new THREE.Mesh(GEO.rbox, tex ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }) : mat('#ff2e88'));
+      const board = new THREE.Mesh(GEO.rbox, tex ? adMaterial(tex) : mat('#ff2e88'));
       board.scale.set(w, o.top - o.bottom, 0.12);
       board.position.set(0, (o.top + o.bottom) / 2, 0);
       board.castShadow = true;
@@ -143,7 +155,7 @@ export function buildObstacleModel(o: Obstacle): THREE.Group {
         const x = -w / 2 + 0.4 + (i * (w - 0.8)) / 8;
         mesh(g, GEO.cone, i % 2 ? '#ffd21f' : '#ff2e2e', 0.16, 0.35, 0.04, x, o.bottom + 0.15, 0).rotation.x = Math.PI;
       }
-      g.userData.sparks = mesh(g, GEO.sphereLow, '#fff7a8', 0.09, 0.09, 0.09, w * 0.2, o.bottom + 0.4, 0, { emissive: '#ffe600', emissiveIntensity: 4 });
+      mesh(g, GEO.sphereLow, '#fff7a8', 0.09, 0.09, 0.09, w * 0.2, o.bottom + 0.4, 0, { emissive: '#ffe600', emissiveIntensity: 4 }).name = 'sparks';
       break;
     }
     case 'taxi':
@@ -158,6 +170,12 @@ export function buildObstacleModel(o: Obstacle): THREE.Group {
       break;
     case 'buseta':
       g.add(buildBuseta(w, d, o.top, v));
+      break;
+    case 'chiva':
+      g.add(buildChiva(w, d, o.top, v));
+      break;
+    case 'silleta':
+      g.add(silleta(v));
       break;
     case 'tren':
     case 'tranvia':
@@ -176,7 +194,7 @@ export function buildObstacleModel(o: Obstacle): THREE.Group {
       who.rotation.y = Math.PI; // towards whoever comes running
       who.position.x = -0.15;
       g.add(who);
-      g.userData.dance = who;
+      who.name = 'dance';
       box(g, '#111', 0.6, 0.35, 0.25, 0.55, 0.18, -0.3);
       mesh(g, GEO.cyl, '#6b7280', 0.1, 0.05, 0.1, 0.4, 0.2, -0.43).rotation.x = Math.PI / 2;
       mesh(g, GEO.cyl, '#6b7280', 0.1, 0.05, 0.1, 0.7, 0.2, -0.43).rotation.x = Math.PI / 2;

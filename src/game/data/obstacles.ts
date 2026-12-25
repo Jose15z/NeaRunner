@@ -32,6 +32,7 @@ export const OBSTACLES: Record<string, ObstacleDef> = {
   caja: { id: 'caja', label: 'Cajas de mercancía', passage: 'jump', w: 1.6, d: 1.0, h: 0.95 },
   carreta: { id: 'carreta', label: 'Carretilla de frutas', passage: 'jump', w: 1.8, d: 1.4, h: 1.05 },
   perro: { id: 'perro', label: 'Perro callejero', passage: 'jump', w: 1.4, d: 1.0, h: 0.7, sfx: 'bark' },
+  silleta: { id: 'silleta', label: 'Silleta de flores', passage: 'jump', w: 1.6, d: 0.9, h: 1.0 },
   torniquete: { id: 'torniquete', label: 'Torniquete', passage: 'jump', w: 2.2, d: 0.6, h: 1.0 },
   hueco: { id: 'hueco', label: 'Hueco', passage: 'hole', w: 2.2, d: 2.6, h: 0 },
 
@@ -44,6 +45,7 @@ export const OBSTACLES: Record<string, ObstacleDef> = {
   moto: { id: 'moto', label: 'Moto', passage: 'block', w: 0.9, d: 2.0, h: 1.4, sfx: 'moto', speed: 5 },
   ciclista: { id: 'ciclista', label: 'Ciclista de EnCicla', passage: 'block', w: 0.8, d: 1.8, h: 1.7, speed: 3.5 },
   buseta: { id: 'buseta', label: 'Buseta', passage: 'block', w: 2.2, d: 9, h: 2.9, walkable: true, isBus: true, sfx: 'horn' },
+  chiva: { id: 'chiva', label: 'Chiva', passage: 'block', w: 2.3, d: 8.4, h: 3.0, walkable: true, isBus: true, sfx: 'horn' },
   tren: { id: 'tren', label: 'Tren del Metro', passage: 'block', w: 2.3, d: 20, h: 3.3, walkable: true, sfx: 'train' },
   tranvia: { id: 'tranvia', label: 'Tranvía', passage: 'block', w: 2.3, d: 14, h: 3.2, walkable: true, sfx: 'train' },
   puesto: { id: 'puesto', label: 'Puesto ambulante', passage: 'block', w: 2.0, d: 1.8, h: 2.3 },
