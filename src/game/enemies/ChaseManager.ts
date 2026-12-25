@@ -16,6 +16,7 @@ export const TAUNTS = {
   losing: ['¡Otra vez escondiéndose!', '¡Corra, corra, que yo sé dónde vive su mamá!', '¡Ni en Metrocable se me escapa!'],
   moto: ['¡Y con qué plata compró esa DT!', '¡Ah, pa’ moto sí hay!'],
   cable: ['¡Bájese de ahí, nea!', '¡Hasta en el cable lo encuentro!'],
+  abono: ['¡Eso, así me gusta! Pero falta, ¿oyó?', '¡Con eso no paga ni los pañales!', '¡Listo, le anoto el abono… y sigo contando!'],
   caught: [
     '¡Lo cogí! Ahora sí: la cuota, los pañales y la lonchera.',
     '¡Pagando, mijo, pagando!',
@@ -59,6 +60,13 @@ export class ChaseManager {
     this.cleanTime = 0;
     this.recentHits++;
     this.mood = this.distance < 5 ? 'furious' : 'closing';
+  }
+
+  /** an instalment calms her down for a while */
+  pay(amount: number) {
+    this.distance = Math.min(CONFIG.chaseMax, this.distance + amount);
+    this.recentHits = 0;
+    this.mood = 'losing';
   }
 
   /** returns a taunt line when she has something to say */
