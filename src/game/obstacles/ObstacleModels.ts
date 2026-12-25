@@ -204,10 +204,19 @@ function build(o: Obstacle): THREE.Group {
       g.add(cafe(v));
       break;
     case 'muro': {
-      box(g, '#d6cfc4', w, o.top, d, 0, o.top / 2, 0, { rough: 0.95 });
-      box(g, '#ff2e88', w + 0.02, 0.5, d, 0, 0.8, 0);
-      box(g, '#3ec1d3', w + 0.02, 0.3, d, 0, 1.5, 0);
-      box(g, '#9a9187', w + 0.2, 0.2, d, 0, o.top, 0);
+      // plastered wall with a painted base, a coping of slabs and a layer of tags
+      const wall = (color: string, sw: number, sh: number, sd: number, y: number) => {
+        const m = new THREE.Mesh(GEO.box, mat(color, { rough: 0.92 }));
+        m.scale.set(sw, sh, sd);
+        m.position.y = y;
+        m.castShadow = m.receiveShadow = true;
+        g.add(m);
+        return m;
+      };
+      wall('#cfc6b8', w, o.top, d, o.top / 2);
+      wall('#2f8f9d', w + 0.012, 0.7, d + 0.012, 0.35);
+      wall('#e9e2d4', w + 0.016, 0.05, d + 0.016, 0.72);
+      wall('#a39a8e', w + 0.16, 0.12, d + 0.1, o.top + 0.0);
       break;
     }
     case 'rampa': {
