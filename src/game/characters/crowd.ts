@@ -19,7 +19,7 @@ const EXTRAS = { moto1: 'person10', moto2: 'person11', bici1: 'person12', bici2:
 type Extra = keyof typeof EXTRAS;
 
 let file: Promise<THREE.Group> | null = null;
-let people: Promise<THREE.BufferGeometry[]> | null = null;
+const people = new Map<string, Promise<THREE.BufferGeometry[]>>();
 const extras = new Map<Extra, Promise<THREE.BufferGeometry>>();
 
 /** Plain float copy without quantization, so several people can be merged and moved. */
@@ -45,10 +45,16 @@ function load() {
   return file;
 }
 
-export function loadCrowd() {
-  people ??= load().then((g) => Array.from({ length: PEOPLE }, (_, i) => unpack(g.getObjectByName(`person${i}`) as THREE.Mesh)));
-  people.catch(() => (people = null));
-  return people;
+/** The pedestrians; `far` gives the rough versions, with a fifth of the triangles. */
+export function loadCrowd(far = false) {
+  const suffix = far ? '-far' : '';
+  let list = people.get(suffix);
+  if (!list) {
+    list = load().then((g) => Array.from({ length: PEOPLE }, (_, i) => unpack(g.getObjectByName(`person${i}${suffix}`) as THREE.Mesh)));
+    list.catch(() => people.delete(suffix));
+    people.set(suffix, list);
+  }
+  return list;
 }
 
 let material: THREE.MeshPhysicalMaterial | null = null;

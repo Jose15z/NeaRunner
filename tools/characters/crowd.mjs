@@ -19,7 +19,7 @@ for (const mesh of doc.getRoot().listMeshes()) {
   const [id, ...slot] = mesh.getName().split('~');
   const p = mesh.listPrimitives()[0];
   const get = (n) => p.getAttribute(n).getArray();
-  const pos = get('POSITION'), nor = get('NORMAL'), col = get('COLOR_0');
+  const pos = get('POSITION'), col = get('COLOR_0');
   // weld by position: UV seams mean nothing here and would stop the simplifier
   const key = new Map(), remap = new Uint32Array(pos.length / 3);
   for (let i = 0; i < remap.length; i++) {
@@ -28,8 +28,13 @@ for (const mesh of doc.getRoot().listMeshes()) {
     remap[i] = key.get(k);
   }
   const idx = Uint32Array.from(p.getIndices().getArray(), (i) => remap[i]);
-  const target = Math.min(idx.length, (BUDGET[slot.join('~')] ?? 300) * 3);
-  const [lite] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, col, 3, [0.6, 0.6, 0.6], null, target, 0.08, []);
+  // everybody also gets a rough version for the distance
+  for (const far of /^\d$/.test(id) ? [false, true] : [false]) {
+  const who = far ? `${id}-far` : id;
+  const nor = Float32Array.from(get('NORMAL'));
+  const target = Math.min(idx.length, Math.round((BUDGET[slot.join('~')] ?? 300) * (far ? 0.2 : 1)) * 3);
+  let [lite] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, col, 3, [0.6, 0.6, 0.6], null, target, far ? 0.4 : 0.08, far ? ['Prune'] : []);
+  if (far && lite.length > target * 1.4) [lite] = MeshoptSimplifier.simplifySloppy(idx, pos, 3, null, target, 1);
   // the fine wrinkles are gone: keep mostly the normals of the surface that is left, or it looks chipped
   const smooth = new Float32Array(pos.length);
   for (let t = 0; t < lite.length; t += 3) {
@@ -44,8 +49,8 @@ for (const mesh of doc.getRoot().listMeshes()) {
     const k = Math.hypot(...n) || 1;
     for (let j = 0; j < 3; j++) nor[i + j] = n[j] / k;
   }
-  let g = people.get(id);
-  if (!g) people.set(id, (g = { pos: [], nor: [], col: [], idx: [] }));
+  let g = people.get(who);
+  if (!g) people.set(who, (g = { pos: [], nor: [], col: [], idx: [] }));
   const used = new Map();
   for (const i of lite) {
     if (!used.has(i)) {
@@ -53,6 +58,7 @@ for (const mesh of doc.getRoot().listMeshes()) {
       for (const [from, to] of [[pos, g.pos], [nor, g.nor], [col, g.col]]) to.push(from[i * 3], from[i * 3 + 1], from[i * 3 + 2]);
     }
     g.idx.push(used.get(i));
+  }
   }
 }
 const lite = new Document();
