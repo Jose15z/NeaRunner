@@ -26,10 +26,10 @@ function once<T>(make: () => T) {
 export const coinGeometry = once(() => {
   const r = 0.4;
   const p = [
-    [0, 0.026], [0.6, 0.026], [0.62, 0.034], [0.66, 0.034], [0.68, 0.026], [0.86, 0.026], [0.9, 0.045], [0.97, 0.045], [1, 0.034],
-    [1, -0.034], [0.97, -0.045], [0.9, -0.045], [0.86, -0.026], [0.68, -0.026], [0.66, -0.034], [0.62, -0.034], [0.6, -0.026], [0, -0.026],
+    [0, 0.026], [0.86, 0.026], [0.9, 0.045], [0.97, 0.045], [1, 0.034],
+    [1, -0.034], [0.97, -0.045], [0.9, -0.045], [0.86, -0.026], [0, -0.026],
   ].map(([x, y]) => new THREE.Vector2(x * r, y));
-  const g = new THREE.LatheGeometry(p.reverse(), 36);
+  const g = new THREE.LatheGeometry(p.reverse(), 28);
   const pos = g.attributes.position;
   const uv = g.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + (pos.getX(i) / r) * 0.5 * (pos.getY(i) < 0 ? -1 : 1), 0.5 - (pos.getZ(i) / r) * 0.5);
