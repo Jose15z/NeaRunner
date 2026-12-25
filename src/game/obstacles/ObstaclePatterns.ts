@@ -298,6 +298,8 @@ const PICKUP_WEIGHTS: [PowerUpType, number][] = [
   ['metrocable', 1.4],
   ['tintico', 1.6],
   ['pito', 1.2],
+  ['tenis', 1.6],
+  ['abono', 1.3],
 ];
 
 function maybePickup(seg: TrackSegment, rng: Random, lane: number, s: number, diff: number) {

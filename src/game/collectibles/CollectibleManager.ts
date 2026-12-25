@@ -9,7 +9,7 @@ export interface Coin {
   pull?: number;
 }
 
-export type PowerUpType = 'metrocable' | 'moto' | 'tarjeta' | 'empanada' | 'tintico' | 'pito';
+export type PowerUpType = 'metrocable' | 'moto' | 'tarjeta' | 'empanada' | 'tintico' | 'pito' | 'tenis' | 'abono';
 
 export interface PowerUpPickup {
   s: number;

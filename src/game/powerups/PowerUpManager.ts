@@ -1,7 +1,7 @@
 import { CONFIG } from '../core/GameConfig';
 import type { PowerUpType } from '../collectibles/CollectibleManager';
 
-export type TimedPower = 'metrocable' | 'moto' | 'tarjeta' | 'tintico';
+export type TimedPower = 'metrocable' | 'moto' | 'tarjeta' | 'tintico' | 'tenis';
 
 export interface ActivePower {
   type: TimedPower;
@@ -53,6 +53,8 @@ export class PowerUpManager {
         if (this.pitos >= this.maxPitos) return false;
         this.pitos++;
         return true;
+      case 'abono':
+        return true; // the engine talks to La Cobradora
       default: {
         // cable and moto are exclusive; cable wins while flying
         if (type === 'moto' && this.has('metrocable')) return false;

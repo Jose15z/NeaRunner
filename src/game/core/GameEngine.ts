@@ -247,6 +247,7 @@ export class GameEngine {
     }
     const res = this.move.step(dt, support);
     if (res.landed && !flying) {
+      if (support > 2) st.roofs++;
       this.bus.emit({ type: 'land', hard: res.hard });
     }
 
@@ -539,6 +540,11 @@ export class GameEngine {
         if (p === 'moto') {
           this.stats.motoUses++;
           this.say('cobradora', this.chase.line('moto'));
+        }
+        if (p === 'abono') {
+          this.stats.payments++;
+          this.chase.pay(CONFIG.abonoRelief);
+          this.say('cobradora', this.chase.line('abono', true));
         }
         this.bus.emit({ type: 'powerup', power: p });
       } else {
