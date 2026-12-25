@@ -64,6 +64,11 @@ export class GameEngine {
   wheelie = 0;
   hitShake = 0;
 
+  /** it is raining (the render layer fades it in and out) */
+  raining = false;
+  /** distance at which the weather changes next */
+  private weatherAt = 0;
+
   decisionActive = false;
   decisionOptions: BranchDir[] = [];
   turnChoice: BranchDir | null = null;
@@ -108,6 +113,8 @@ export class GameEngine {
     this.turnAnim = 0;
     this.wheelie = 0;
     this.hitShake = 0;
+    this.raining = false;
+    this.weatherAt = new Random(seed ^ 0x5a1).range(CONFIG.rainEvery[0], CONFIG.rainEvery[1]);
     this.decisionActive = false;
     this.decisionOptions = [];
     this.turnChoice = null;
@@ -219,12 +226,15 @@ export class GameEngine {
     if (this.slowTimer > 0) target *= 0.55;
     this.speed += (target - this.speed) * Math.min(1, dt * (this.slowTimer > 0 ? 8 : 2.2));
 
+    this.move.jumpBoost = this.powers.has('tenis') && !this.onMoto ? CONFIG.tenisJump : 1;
+    this.move.slideBoost = this.raining ? CONFIG.wetSlide : 1;
     this.processInputs();
 
     // forward motion (compensated so the speed along every lane is the same on curves)
     const meters = this.speed * dt;
     this.advance(meters);
     st.distance += meters;
+    this.updateWeather(meters);
     this.updateTraffic(dt);
 
     // world maintenance
@@ -274,6 +284,16 @@ export class GameEngine {
       st.zonesVisited++;
       this.bus.emit({ type: 'zone', zone: this.zone });
     }
+  }
+
+  /** Medellín weather: a sudden shower every so often, gone as fast as it came. */
+  private updateWeather(meters: number) {
+    if (this.raining) this.stats.rainMetres += meters;
+    if (this.stats.distance < this.weatherAt) return;
+    this.raining = !this.raining;
+    const [a, b] = this.raining ? CONFIG.rainLength : CONFIG.rainEvery;
+    this.weatherAt = this.stats.distance + this.rng.range(a, b);
+    this.bus.emit({ type: 'rain', on: this.raining });
   }
 
   private advance(meters: number) {

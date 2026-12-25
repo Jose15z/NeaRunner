@@ -21,6 +21,7 @@ export type GameEvent =
   | { type: 'dodge'; what: string; isBus: boolean }
   | { type: 'near'; what: string }
   | { type: 'pitazo' }
+  | { type: 'rain'; on: boolean }
   | { type: 'streak'; level: number }
   | { type: 'caught' }
   | { type: 'gameover' };
