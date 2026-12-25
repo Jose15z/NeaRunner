@@ -34,6 +34,10 @@ export class PlayerMovement {
   laneTimer = 0;
   jumpCount = 0;
   maxJumps = 1;
+  /** multiplies the take-off speed (flying sneakers) */
+  jumpBoost = 1;
+  /** multiplies how long a slide lasts (wet road) */
+  slideBoost = 1;
 
   reset() {
     this.lane = 1;
@@ -49,6 +53,8 @@ export class PlayerMovement {
     this.airTime = 0;
     this.laneTimer = 0;
     this.jumpCount = 0;
+    this.jumpBoost = 1;
+    this.slideBoost = 1;
   }
 
   get sliding() {
@@ -78,7 +84,7 @@ export class PlayerMovement {
 
   jump(): boolean {
     if (this.grounded || this.jumpCount < this.maxJumps) {
-      this.vy = CONFIG.jumpVelocity * (this.grounded ? 1 : 0.85);
+      this.vy = CONFIG.jumpVelocity * this.jumpBoost * (this.grounded ? 1 : 0.85);
       this.grounded = false;
       this.jumpCount++;
       this.slideTimer = 0;
@@ -95,7 +101,7 @@ export class PlayerMovement {
       this.slideQueued = true;
       return true;
     }
-    this.slideTimer = CONFIG.slideDuration;
+    this.slideTimer = CONFIG.slideDuration * this.slideBoost;
     return true;
   }
 
@@ -142,7 +148,7 @@ export class PlayerMovement {
         landed = true;
         if (this.slideQueued) {
           this.slideQueued = false;
-          this.slideTimer = CONFIG.slideDuration;
+          this.slideTimer = CONFIG.slideDuration * this.slideBoost;
         }
       }
     }
