@@ -330,6 +330,8 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
 const STYLE_WEIGHTS: Partial<Record<string, [FacadeStyle, number][]>> = {
   centro: [['stucco', 0.45], ['colonial', 0.35], ['faceBrick', 0.2]],
   metro: [['stucco', 0.55], ['faceBrick', 0.45]],
+  estadio: [['stucco', 0.45], ['faceBrick', 0.45], ['colonial', 0.1]],
+  santaelena: [['colonial', 1]],
   tranvia: [['colonial', 0.6], ['stucco', 0.4]],
   poblado: [['curtain', 0.5], ['faceBrick', 0.35], ['stucco', 0.15]],
 };
@@ -518,12 +520,12 @@ function sidewalkProps(props: MeshBuilder, glow: MeshBuilder, graffiti: MeshBuil
           plant(bloom ? 'blossom' : 'leafy', s, tx, rng.range(0.9, 1.2), rng.pick(bloom ? GUAYACAN : LEAF));
         }
         if (rng.chance(0.5)) plant('shrub', s + 0.5, tx, rng.range(0.6, 0.9), rng.pick(LEAF));
-      } else if (r < 0.75 && (z === 'centro' || z === 'tranvia')) {
+      } else if (r < 0.75 && (z === 'centro' || z === 'tranvia' || z === 'estadio')) {
         // street vendor: umbrella + cart
         const vx = sgn * (EDGE - 1.2);
         stand('stall', s, vx);
         person(s + 1.3, vx);
-      } else if (r < 0.85 && (z === 'poblado' || z === 'tranvia')) {
+      } else if (r < 0.85 && (z === 'poblado' || z === 'tranvia' || z === 'estadio')) {
         // café tables with parasols
         const cx = sgn * (EDGE - 1.2);
         stand('cafe', s, cx);

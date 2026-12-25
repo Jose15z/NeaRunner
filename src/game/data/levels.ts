@@ -1,5 +1,5 @@
 /** Medellín zones. Each one changes palette, light, props, obstacles, segment mix and music. */
-export type ZoneId = 'centro' | 'metro' | 'metrocable' | 'comuna13' | 'tranvia' | 'poblado';
+export type ZoneId = 'centro' | 'metro' | 'estadio' | 'metrocable' | 'comuna13' | 'santaelena' | 'tranvia' | 'poblado';
 
 export type SegmentKind =
   | 'straight'
@@ -61,7 +61,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     buildingHeight: [7, 22],
     mountain: '#5f8f4e',
     segments: { straight: 5, curve: 3, hill: 1, narrow: 1, bridge: 0.6 },
-    obstacles: ['caneca', 'barrera', 'cono', 'puesto', 'taxi', 'buseta', 'hueco', 'valla', 'cable', 'carreta'],
+    obstacles: ['caneca', 'barrera', 'cono', 'puesto', 'taxi', 'buseta', 'chiva', 'hueco', 'valla', 'cable', 'carreta'],
     props: ['poste', 'arbol', 'vendedor', 'toldo', 'gordo'],
     music: { bpm: 96, root: 45, scale: [0, 3, 5, 7, 10], lead: 'square' },
   },
@@ -88,6 +88,30 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     obstacles: ['tren', 'barrera', 'torniquete', 'cono', 'caja', 'valla', 'cable'],
     props: ['viaducto', 'poste', 'arbol'],
     music: { bpm: 100, root: 43, scale: [0, 2, 3, 7, 8], lead: 'sawtooth' },
+  },
+  estadio: {
+    id: 'estadio',
+    name: 'LAURELES · EL ESTADIO',
+    subtitle: 'Hoy hay partido y la 70 está prendida',
+    sky: ['#3f8fe0', '#d8ecff'],
+    fog: '#cfe2f2',
+    fogNear: 75,
+    fogFar: 240,
+    sun: '#fff0cf',
+    sunIntensity: 3,
+    ambient: '#cfe4ff',
+    ambientIntensity: 0.95,
+    sunAngle: 0.85,
+    road: '#4b4d53',
+    sidewalk: '#c4bba9',
+    facades: ['#f0ead9', '#d9b38c', '#a9c4b4', '#e6d3b0', '#c98f6b', '#b9cbd8'],
+    roofs: ['#7a4a33', '#6b6f73', '#8a6d52'],
+    buildingHeight: [7, 17],
+    mountain: '#558f48',
+    segments: { straight: 5, curve: 3, hill: 1, narrow: 0.6 },
+    obstacles: ['ciclista', 'caneca', 'cono', 'puesto', 'mesa', 'taxi', 'carro', 'buseta', 'valla', 'perro', 'hueco'],
+    props: ['arbol', 'poste', 'vendedor', 'cafe'],
+    music: { bpm: 104, root: 48, scale: [0, 2, 4, 7, 9], lead: 'square' },
   },
   metrocable: {
     id: 'metrocable',
@@ -137,6 +161,30 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     props: ['mural', 'escaleraElectrica', 'ladrillo', 'arbol', 'banderines'],
     music: { bpm: 98, root: 50, scale: [0, 2, 4, 7, 9], lead: 'square' },
   },
+  santaelena: {
+    id: 'santaelena',
+    name: 'SANTA ELENA',
+    subtitle: 'Entre silletas, neblina y chocolate caliente',
+    sky: ['#7fa6c4', '#e8eee9'],
+    fog: '#d5dfd9',
+    fogNear: 38,
+    fogFar: 170,
+    sun: '#fff1d8',
+    sunIntensity: 2,
+    ambient: '#dbe8e4',
+    ambientIntensity: 1.25,
+    sunAngle: 0.7,
+    road: '#54554f',
+    sidewalk: '#b7a88c',
+    facades: ['#f7f3e8', '#f1e2c0', '#e9f0ea', '#f6d9c8'],
+    roofs: ['#8f4a2c', '#7a3d2b'],
+    buildingHeight: [3.6, 5],
+    mountain: '#4f8a4a',
+    segments: { hill: 4, curve: 4, straight: 3, bridge: 0.5 },
+    obstacles: ['silleta', 'chiva', 'perro', 'carreta', 'caja', 'cono', 'hueco', 'ciclista', 'valla', 'cable'],
+    props: ['arbol', 'flores', 'cerca'],
+    music: { bpm: 90, root: 45, scale: [0, 2, 4, 7, 9], lead: 'triangle' },
+  },
   tranvia: {
     id: 'tranvia',
     name: 'TRANVÍA DE AYACUCHO',
@@ -163,7 +211,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
   },
   poblado: {
     id: 'poblado',
-    name: 'LAURELES · EL POBLADO',
+    name: 'EL POBLADO',
     subtitle: 'Parque Lleras de noche, todo el mundo en moto',
     sky: ['#0b1030', '#5a2b78'],
     fog: '#2b1d4a',
@@ -188,7 +236,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
   },
 };
 
-export const ZONE_ORDER: ZoneId[] = ['centro', 'metro', 'metrocable', 'comuna13', 'tranvia', 'poblado'];
+export const ZONE_ORDER: ZoneId[] = ['centro', 'metro', 'estadio', 'metrocable', 'comuna13', 'santaelena', 'tranvia', 'poblado'];
 
 export function zoneForDistance(d: number, zoneLength: number): ZoneId {
   return ZONE_ORDER[Math.floor(d / zoneLength) % ZONE_ORDER.length];
