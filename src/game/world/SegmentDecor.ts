@@ -38,6 +38,8 @@ export interface DecorGeometry {
   viaduct: { x: number; y: number } | null;
   cableLine: { x: number; y: number } | null;
   water: boolean;
+  /** grass beside the road in the countryside */
+  meadow: THREE.BufferGeometry | null;
 }
 
 const RH = CONFIG.roadHalfWidth;
@@ -95,6 +97,7 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
   const graffiti = new MeshBuilder();
   const props = new MeshBuilder();
   const glow = new MeshBuilder();
+  const meadow = new MeshBuilder();
   const trees: TreePlacement[] = [];
   const people: Bystander[] = [];
   const stands: Stand[] = [];
@@ -242,6 +245,9 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
   }
 
   // ── buildings and props along the sides ─────────────────────────────
+  if (seg.zone === 'santaelena' && !isTurn && !tunnel && !bridge && !isJunction) {
+    for (const sgn of [-1, 1]) pushGeo(meadow, buildStrip(seg, sgn < 0 ? -EDGE - 13 : EDGE, sgn < 0 ? -EDGE : EDGE + 13, -0.1, 6), '#8c9a72');
+  }
   if (!isTurn && !tunnel) {
     const sEnd = isJunction ? seg.length - 22 : seg.length - 2;
     for (const sgn of [-1, 1] as const) {
@@ -312,6 +318,7 @@ export function buildDecor(seg: TrackSegment, quality: 'low' | 'medium' | 'high'
     viaduct,
     cableLine,
     water,
+    meadow: meadow.build(),
   };
 }
 

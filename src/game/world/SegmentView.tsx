@@ -36,6 +36,7 @@ export const SegmentView = memo(function SegmentView({ seg, quality }: { seg: Tr
       decor.glow?.dispose();
       decor.leaves?.dispose();
       decor.fronds?.dispose();
+      decor.meadow?.dispose();
     },
     [decor],
   );
@@ -57,6 +58,7 @@ export const SegmentView = memo(function SegmentView({ seg, quality }: { seg: Tr
         <StandView key={i} stand={d} />
       ))}
       {decor.people.length > 0 && <Crowd people={decor.people} shadows={shadows} />}
+      {decor.meadow && <mesh geometry={decor.meadow} material={mats.meadow} receiveShadow />}
       {decor.water && <Water seg={seg} />}
       <SegmentObstacles seg={seg} shadows={shadows} />
       <CoinField seg={seg} />

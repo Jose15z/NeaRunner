@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { graffitiTexture } from './assets';
-import { setTextureQuality, asphaltSet, brickSet, concreteSet, facadeSet, railSet, sidewalkSet, stairsSet, usePaintMask, wearSet, type TexSet } from './textures';
+import { setTextureQuality, asphaltSet, grassSet, brickSet, concreteSet, facadeSet, railSet, sidewalkSet, stairsSet, usePaintMask, wearSet, type TexSet } from './textures';
 
 /** Long-lived materials for the merged segment geometry (created lazily on the client). */
 let cache: ReturnType<typeof create> | null = null;
@@ -20,7 +20,12 @@ function pbr(set: TexSet | null, normal = 1): Partial<THREE.MeshStandardMaterial
 function create() {
   const vc = { vertexColors: true } as const;
   const facade = facadeSet();
+  const grass = grassSet();
+  // the ground plane slides this texture under the player: the meadow needs its own copy
+  const turf = grass && { ...grass, map: grass.map.clone(), normalMap: grass.normalMap.clone(), roughnessMap: grass.roughnessMap.clone() };
+  if (turf) for (const t of [turf.map, turf.normalMap, turf.roughnessMap]) t.repeat.set(1, 1);
   return {
+    meadow: new THREE.MeshStandardMaterial({ ...vc, ...pbr(turf) }),
     props: new THREE.MeshStandardMaterial({ ...vc, ...pbr(wearSet(), 0.6) }),
     sidewalk: new THREE.MeshStandardMaterial({ ...vc, ...pbr(sidewalkSet()) }),
     concrete: new THREE.MeshStandardMaterial({ ...vc, ...pbr(concreteSet()) }),
