@@ -70,3 +70,21 @@ export function roadMaterial(kind: 'asphalt' | 'rails' | 'stairs', tint: string)
   }
   return m;
 }
+
+let wetness = 0;
+/** 0 dry … 1 soaked: rain darkens the paving and turns it into a dull mirror of the sky. */
+export function setWetness(w: number) {
+  if (Math.abs(w - wetness) < 0.004 && (w !== 0 || wetness === 0)) return;
+  wetness = w;
+  const wet = (m: THREE.MeshStandardMaterial | undefined, rough: number, dark: number) => {
+    if (!m) return;
+    m.userData.dry ??= m.color.clone();
+    m.color.copy(m.userData.dry).multiplyScalar(1 - w * dark);
+    m.roughness = 1 - w * rough;
+    m.envMapIntensity = 1 + w * 0.8;
+  };
+  for (const m of roadCache.values()) wet(m, 0.68, 0.42);
+  wet(cache?.sidewalk, 0.6, 0.35);
+  wet(cache?.concrete, 0.3, 0.2);
+  wet(cache?.props, 0.25, 0.12);
+}
