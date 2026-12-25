@@ -686,8 +686,8 @@ export function buildBicycle(v: number) {
   // front basket
   for (let k = 0; k < 4; k++) add(g, GEO.rbox, frame, [0, 0.86 + k * 0.06, -0.62], [0.34, 0.012, 0.24]).castShadow = k === 3;
   for (const x of [-0.16, -0.05, 0.05, 0.16]) for (const z of [-0.73, -0.51]) add(g, GEO.cylLow, frame, [x, 0.95, z], [0.006, 0.2, 0.006]);
-  add(g, GEO.sphereLow, HEAD(), [0, 0.82, -0.78], [0.04, 0.03, 0.03]);
-  add(g, GEO.sphereLow, TAIL(), [0, 0.74, 0.86], [0.035, 0.025, 0.02]);
+  add(g, GEO.sphereLow, HEAD(), [0, 0.78, -0.53], [0.035, 0.035, 0.03]);
+  add(g, GEO.sphereLow, TAIL(), [0, 0.8, 0.285], [0.028, 0.022, 0.016]);
   const who = rider(v % 2 ? 'bici1' : 'bici2');
   who.position.set(0, 1.06, 0.18);
   g.add(who);
