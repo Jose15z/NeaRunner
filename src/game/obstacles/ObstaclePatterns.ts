@@ -27,7 +27,7 @@ function idsFor(zoneObstacles: string[], passage: Passage): string[] {
     .map((d) => d.id);
 }
 
-const LONG_IDS = ['buseta', 'tren', 'tranvia'];
+const LONG_IDS = ['buseta', 'chiva', 'tren', 'tranvia'];
 
 /**
  * Fills a segment with obstacle rows, coins and power-ups.
@@ -226,7 +226,7 @@ function buildRow(
         const v = createObstacle(longId, 0, lane, rng.int(0, 6));
         const rampLen = lane === rampLane ? 6 : 0;
         v.s = rampLen + v.halfD;
-        const movable = longId !== 'buseta' && lane !== rampLane && diff > 0.3 && rng.chance(0.5);
+        const movable = longId !== 'buseta' && longId !== 'chiva' && lane !== rampLane && diff > 0.3 && rng.chance(0.5);
         if (movable) {
           (v as { def: typeof v.def }).def = { ...v.def, speed: 7 + diff * 5 };
           v.active = false;
