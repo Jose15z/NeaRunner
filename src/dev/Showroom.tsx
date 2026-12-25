@@ -11,6 +11,8 @@ import { Animator } from '../game/player/PlayerAnimation';
 import type { PlayerAction } from '../game/player/PlayerMovement';
 import { CHARACTERS, COBRADORA, MOTO_SKINS, lookFor } from '../game/data/characters';
 import { buildMoto as buildPlayerMoto } from '../game/characters/buildVehicles';
+import { POWERUPS } from '../game/data/powerups';
+import { buildPickupModel } from '../game/collectibles/pickupModels';
 import { asphaltSet } from '../game/world/textures';
 
 const cast3d: { h: Human; a: Animator; swagger: number; angry: boolean }[] = [];
@@ -59,6 +61,14 @@ function Lineup({ only }: { only: string | null }) {
       m.position.set(x, 0, 0);
       g.add(m);
       x += o.halfW * 2 + 1;
+    }
+    if (only === 'poderes') {
+      (Object.keys(POWERUPS) as (keyof typeof POWERUPS)[]).forEach((p, i) => {
+        const m = buildPickupModel(p);
+        m.position.set(i * 1.25, 1, 0);
+        m.rotation.y = Number(new URLSearchParams(location.search).get('turn') ?? 0);
+        g.add(m);
+      });
     }
     if (only === 'motos') {
       // one moto (?pick=<skin id>) or all of them side by side, facing -Z
