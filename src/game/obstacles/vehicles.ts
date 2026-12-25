@@ -82,7 +82,7 @@ function texMat(key: string, tex: THREE.Texture | null, fallback: string, o: { r
   return m;
 }
 
-function add(g: THREE.Object3D, geo: THREE.BufferGeometry, material: THREE.Material, pos: [number, number, number], scale: [number, number, number] = [1, 1, 1], rot: [number, number, number] = [0, 0, 0]) {
+function add(g: THREE.Object3D, geo: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], pos: [number, number, number], scale: [number, number, number] = [1, 1, 1], rot: [number, number, number] = [0, 0, 0]) {
   const m = new THREE.Mesh(geo, material);
   m.position.set(...pos);
   m.scale.set(...scale);
@@ -237,7 +237,7 @@ function busSideTexture(v: number, door: boolean) {
     g.font = 'bold italic 42px Arial, sans-serif';
     g.fillText('Transportes La Cuota', 260, 182);
     g.font = 'bold 34px Arial, sans-serif';
-    g.fillText(`N° ${String(10 + ((v * 37) % 89)).padStart(3, '0')}`, 860, 300);
+    g.fillText(`N° ${String(10 + ((v * 37) % 89)).padStart(3, '0')}`, 560, 292);
     // wheel arches
     g.fillStyle = '#101010';
     for (const cx of [210, 820]) {
@@ -265,36 +265,163 @@ function routeBoardTexture(v: number) {
   });
 }
 
+/** Glass with the sky above and the dark cabin below. */
+function pane(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number | number[]) {
+  const grd = g.createLinearGradient(x, y, x + w * 0.25, y + h);
+  grd.addColorStop(0, '#7e94a4');
+  grd.addColorStop(0.35, '#33424e');
+  grd.addColorStop(1, '#0e1418');
+  g.fillStyle = grd;
+  g.beginPath();
+  g.roundRect(x, y, w, h, r);
+  g.fill();
+}
+
+/** Front mask and back of the bus, with the same stripes as the sides. */
+function busEndTexture(v: number, front: boolean) {
+  const [base, a, b] = BUS_LIVERIES[v % BUS_LIVERIES.length];
+  return canvasTexture(`bus-end-${v % BUS_LIVERIES.length}-${front ? 1 : 0}`, 640, 640, (g) => {
+    g.fillStyle = base;
+    g.fillRect(0, 0, 640, 640);
+    for (const [col, y] of [[a, 484], [b, 430], [a, 248]] as const) {
+      g.fillStyle = col;
+      g.fillRect(0, y, 640, 46);
+    }
+    const round = (x: number, y: number, r: number, col: string) => {
+      g.fillStyle = col;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    };
+    if (front) {
+      // black mask joining the route board and the split windscreen
+      g.fillStyle = '#0c0e10';
+      g.beginPath();
+      g.roundRect(0, 22, 640, 330, [0, 0, 40, 40]);
+      g.fill();
+      pane(g, 26, 112, 286, 222, [10, 4, 4, 30]);
+      pane(g, 328, 112, 286, 222, [4, 10, 30, 4]);
+      // faint steering wheel, a hanging pennant and the stickers every driver has
+      g.strokeStyle = 'rgba(0,0,0,0.75)';
+      g.lineWidth = 9;
+      g.beginPath();
+      g.ellipse(462, 322, 62, 26, 0, Math.PI, 0);
+      g.stroke();
+      g.fillStyle = a;
+      g.beginPath();
+      g.moveTo(292, 114);
+      g.lineTo(306, 114);
+      g.lineTo(299, 160);
+      g.fill();
+      g.fillStyle = '#f7f3e4';
+      g.fillRect(44, 262, 96, 56);
+      g.fillStyle = '#b91c1c';
+      g.font = '900 26px Arial, sans-serif';
+      g.textAlign = 'center';
+      g.fillText('SÍ HAY', 92, 288);
+      g.fillText('CUPO', 92, 312);
+      g.strokeStyle = '#050505';
+      g.lineWidth = 6;
+      for (const [x0, x1] of [[190, 60], [480, 360]]) {
+        g.beginPath();
+        g.moveTo(x0, 348);
+        g.lineTo(x1, 236);
+        g.stroke();
+      }
+      // grille with slats between the lamps
+      g.fillStyle = '#121416';
+      g.beginPath();
+      g.roundRect(196, 408, 248, 104, 16);
+      g.fill();
+      for (let i = 0; i < 5; i++) {
+        g.fillStyle = '#4b5157';
+        g.fillRect(208, 420 + i * 18, 224, 5);
+      }
+      for (const sx of [-1, 1]) {
+        g.fillStyle = '#15181a';
+        g.beginPath();
+        g.roundRect(320 + sx * 222 - 84, 408, 168, 104, 26);
+        g.fill();
+        round(320 + sx * 254, 460, 40, '#aeb6bc');
+        round(320 + sx * 254, 460, 33, '#f6f8f8');
+        round(320 + sx * 254, 460, 15, '#fff6d6');
+        round(320 + sx * 178, 460, 30, '#8f989f');
+        round(320 + sx * 178, 460, 24, '#e9edef');
+      }
+    } else {
+      g.fillStyle = '#0c0e10';
+      g.beginPath();
+      g.roundRect(70, 56, 500, 196, 34);
+      g.fill();
+      pane(g, 84, 70, 472, 168, 26);
+      g.fillStyle = 'rgba(0,0,0,0.75)';
+      for (let i = 0; i < 7; i++) g.fillRect(190, 420 + i * 14, 260, 6);
+      g.fillStyle = '#141414';
+      g.font = 'italic 900 40px Georgia, serif';
+      g.textAlign = 'center';
+      g.fillText('Si me demoro, espéreme', 320, 370);
+      for (const sx of [-1, 1]) {
+        g.fillStyle = '#17191b';
+        g.beginPath();
+        g.roundRect(320 + sx * 254 - 34, 344, 68, 190, 18);
+        g.fill();
+        round(320 + sx * 254, 380, 26, '#e02a22');
+        round(320 + sx * 254, 440, 26, '#f08a1c');
+        round(320 + sx * 254, 500, 24, '#f1ece2');
+      }
+    }
+    const dirt = g.createLinearGradient(0, 640, 0, 520);
+    dirt.addColorStop(0, 'rgba(60,50,40,0.5)');
+    dirt.addColorStop(1, 'rgba(60,50,40,0)');
+    g.fillStyle = dirt;
+    g.fillRect(0, 520, 640, 120);
+  });
+}
+
+/** Box with soft edges and one material per face: +x, -x, roof, underside, back, front. */
+function shell(w: number, h: number, d: number, r: number) {
+  const k = `shell-${w.toFixed(2)}-${h.toFixed(2)}-${d.toFixed(2)}`;
+  let g = geoCache.get(k);
+  if (!g) geoCache.set(k, (g = new RoundedBoxGeometry(w, h, d, 5, r)));
+  return g;
+}
+
 /** Front faces -z. Roof top sits at `top` so the walkable roof matches the collision box. */
 export function buildBuseta(w: number, d: number, top: number, v: number) {
   const g = new THREE.Group();
-  const [base] = BUS_LIVERIES[v % BUS_LIVERIES.length];
-  const bodyH = top - 0.45;
-  add(g, GEO.rbox, paint(base), [0, 0.45 + bodyH / 2, 0], [w, bodyH, d]);
-  // livery panels on both sides (front of the bus is the left of the canvas on the right side)
-  const right = texMat(`bus-side-r-${v % 5}`, busSideTexture(v, true), base, { rough: 0.4 });
-  const left = texMat(`bus-side-l-${v % 5}`, busSideTexture(v, false), base, { rough: 0.4 });
-  const sideH = bodyH * 0.98;
-  add(g, GEO.plane, right, [w / 2 + 0.01, 0.45 + sideH / 2, 0], [d * 0.99, sideH, 1], [0, Math.PI / 2, 0]).castShadow = false;
-  add(g, GEO.plane, left, [-w / 2 - 0.01, 0.45 + sideH / 2, 0], [d * 0.99, sideH, 1], [0, -Math.PI / 2, 0]).castShadow = false;
-  // windscreen, route board and front mask
-  add(g, GEO.rbox, GLASS(), [0, 0.45 + bodyH * 0.66, -d / 2 - 0.02], [w * 0.92, bodyH * 0.42, 0.05]);
-  add(g, GEO.rbox, texMat(`route-${v % ROUTES.length}`, routeBoardTexture(v), '#111', { emissive: true }), [0, 0.45 + bodyH * 0.93, -d / 2 - 0.03], [w * 0.86, 0.26, 0.04]);
-  add(g, GEO.rbox, TRIM(), [0, 0.42, -d / 2 - 0.08], [w, 0.34, 0.16]);
-  add(g, GEO.rbox, TRIM(), [0, 0.42, d / 2 + 0.08], [w, 0.34, 0.16]);
-  add(g, GEO.rbox, mat('#222', { rough: 0.5 }), [0, 0.85, -d / 2 - 0.02], [w * 0.5, 0.22, 0.04]);
-  for (const sx of [-1, 1]) {
-    add(g, GEO.rbox, HEAD(), [sx * w * 0.36, 0.85, -d / 2 - 0.03], [0.32, 0.2, 0.05]);
-    add(g, GEO.rbox, TAIL(), [sx * w * 0.4, 1.1, d / 2 + 0.03], [0.2, 0.36, 0.05]);
-    // big mirrors on arms
-    add(g, GEO.rbox, TRIM(), [sx * (w / 2 + 0.25), 0.45 + bodyH * 0.7, -d / 2 + 0.2], [0.5, 0.04, 0.04]);
-    add(g, GEO.rbox, TRIM(), [sx * (w / 2 + 0.48), 0.45 + bodyH * 0.6, -d / 2 + 0.2], [0.06, 0.45, 0.22]);
+  const n = v % BUS_LIVERIES.length;
+  const [base] = BUS_LIVERIES[n];
+  const floor = 0.4;
+  const h = top - floor;
+  const skin = (key: string, tex: THREE.Texture | null) => texMat(`bus-${key}-${n}`, tex, base, { rough: 0.32 });
+  add(g, shell(w, h, d, 0.2), [
+    skin('right', busSideTexture(v, true)),
+    skin('left', busSideTexture(v, false)),
+    paint(base),
+    TRIM(),
+    skin('back', busEndTexture(v, false)),
+    skin('front', busEndTexture(v, true)),
+  ], [0, floor + h / 2, 0]);
+  const y = (px: number) => top - (px / 640) * h; // height of a row of the end textures
+  add(g, GEO.rbox, texMat(`route-${v % ROUTES.length}`, routeBoardTexture(v), '#111', { emissive: true }), [0, y(66), -d / 2 - 0.012], [w * 0.74, 0.27, 0.03]);
+  // bumpers with the plate, and lamps that glow a little
+  for (const e of [-1, 1]) {
+    add(g, shell(w * 0.99, 0.3, 0.26, 0.09), TRIM(), [0, 0.5, e * (d / 2 + 0.03)]);
+    add(g, GEO.rbox, plateMat('public', v * 4 + 3), [0, 0.52, e * (d / 2 + 0.165)], [0.45, 0.15, 0.01], [0, e > 0 ? Math.PI : 0, 0]);
   }
-  // rear window, plate and the roof hatch / rack
-  add(g, GEO.rbox, GLASS(), [0, 0.45 + bodyH * 0.68, d / 2 + 0.02], [w * 0.8, bodyH * 0.34, 0.04]);
-  add(g, GEO.rbox, plateMat('public', v + 3), [0, 0.72, d / 2 + 0.17], [0.45, 0.15, 0.01], [0, Math.PI, 0]);
-  add(g, GEO.rbox, mat('#d1d5db', { rough: 0.4, metal: 0.5 }), [0, top + 0.03, d * 0.1], [w * 0.5, 0.06, 1.2]);
-  for (const sx of [-1, 1]) for (const t of [-0.32, 0.3]) wheel(g, sx * (w / 2 - 0.15), 0.48, d * t, 0.48, 0.3, '#9ca3af');
+  for (const sx of [-1, 1]) {
+    const at = (sx * 254 * w) / 640;
+    add(g, GEO.cyl, HEAD(), [at, y(460), -d / 2 - 0.004], [0.075, 0.02, 0.075], [Math.PI / 2, 0, 0]);
+    add(g, GEO.cyl, TAIL(), [at, y(380), d / 2 + 0.004], [0.08, 0.02, 0.08], [Math.PI / 2, 0, 0]);
+    // mirrors hanging from curved arms
+    add(g, GEO.capsule, TRIM(), [sx * (w / 2 + 0.1), y(90), -d / 2 - 0.02], [0.022, 0.13, 0.022], [0, 0, sx * 1.2]);
+    add(g, shell(0.2, 0.42, 0.1, 0.045), TRIM(), [sx * (w / 2 + 0.24), y(165), -d / 2 - 0.02]);
+    add(g, GEO.box, chrome('#aebbc4', 0.05), [sx * (w / 2 + 0.24), y(165), -d / 2 + 0.032], [0.16, 0.36, 0.004]);
+    // gutter along the roof
+    add(g, GEO.box, plastic('#2a2c2e', 0.7), [sx * (w / 2 - 0.02), top - 0.13, 0], [0.05, 0.03, d - 0.5]);
+  }
+  add(g, shell(w * 0.5, 0.08, 1.2, 0.03), plastic('#d1d5db', 0.6), [0, top + 0.02, d * 0.1]);
+  for (const sx of [-1, 1]) for (const t of [-0.3, 0.295]) wheel(g, sx * (w / 2 - 0.15), 0.48, d * t, 0.48, 0.3, '#9ca3af');
   return g;
 }
 
