@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { rider } from '../characters/crowd';
 import { carBody } from './bodywork';
 import { GEO, mat, roundPolygon, smoothNormals } from '../world/assets';
@@ -571,7 +572,7 @@ export function buildRail(w: number, d: number, top: number, tram: boolean) {
     // gangway bellows between cars
     if (c < cars - 1) add(g, GEO.rbox, mat('#1c1c1c', { rough: 0.9 }), [0, floor + bodyH / 2, z + carLen / 2 + gap / 2], [w * 0.8, bodyH * 0.85, gap + 0.05]);
   }
-  // cab: sloped nose with a big windscreen and headlights
+  // cab: the same skin, leaning back towards the roof, with the mask painted on it
   const zf = -d / 2 + noseLen;
   const skinMat = texMat(`rail-front-${tram}`, railFrontTexture(tram), bodyCol, { rough: 0.22, metal: tram ? 0 : 0.2 });
   const plain = paint(bodyCol);
