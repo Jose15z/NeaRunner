@@ -10,7 +10,7 @@ const secs = (p: TimedPower, lvl: number) => (CONFIG.powerDuration[p] + lvl * CO
 
 const missing = (coins: number, price: number) => (coins < price ? `Le faltan ${num(price - coins)} monedas` : undefined);
 
-const UPGRADABLE: TimedPower[] = ['metrocable', 'moto', 'tarjeta', 'tintico'];
+const UPGRADABLE: TimedPower[] = ['metrocable', 'moto', 'tarjeta', 'tintico', 'tenis'];
 
 export function Shop() {
   const save = useGame((s) => s.save);
