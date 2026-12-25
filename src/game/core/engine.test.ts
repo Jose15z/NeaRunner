@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { GameEngine } from './GameEngine';
 import { Random } from './Random';
-import { LANE_X } from './GameConfig';
+import { CONFIG, LANE_X } from './GameConfig';
+import { OBSTACLES } from '../data/obstacles';
 
 const setup = { seed: 1, baseMultiplier: 1, upgrades: {}, maxPitos: 1, doubleJump: false };
 
@@ -139,5 +140,49 @@ describe('GameEngine', () => {
     expect(e.stats.distance).toBe(0);
     expect(e.status).toBe('running');
     expect(e.chase.distance).toBeGreaterThan(10);
+  });
+
+  it('flying sneakers reach the roof of a bus, a normal jump does not', () => {
+    const peak = (boost: number) => {
+      const e = new GameEngine();
+      e.start(setup);
+      e.move.jumpBoost = boost;
+      e.move.jump();
+      let top = 0;
+      for (let i = 0; i < 120; i++) {
+        e.move.step(1 / 60, 0);
+        top = Math.max(top, e.move.y);
+      }
+      return top;
+    };
+    expect(peak(1)).toBeLessThan(OBSTACLES.buseta.h);
+    expect(peak(CONFIG.tenisJump)).toBeGreaterThan(OBSTACLES.chiva.h);
+  });
+
+  it('an instalment pushes La Cobradora back, up to the limit', () => {
+    const e = new GameEngine();
+    e.start(setup);
+    e.chase.distance = 5;
+    e.chase.pay(CONFIG.abonoRelief);
+    expect(e.chase.distance).toBe(5 + CONFIG.abonoRelief);
+    e.chase.pay(1000);
+    expect(e.chase.distance).toBe(CONFIG.chaseMax);
+  });
+
+  it('showers come and go, and count the metres run under them', () => {
+    const e = new GameEngine();
+    e.start(setup);
+    const changes: boolean[] = [];
+    e.bus.on((ev) => {
+      if (ev.type === 'rain') changes.push(ev.on);
+    });
+    for (let i = 0; i < 20 * 400 && changes.length < 2; i++) {
+      e.powers.invulnerable = 5;
+      e.update(1 / 20);
+    }
+    expect(changes).toEqual([true, false]);
+    expect(e.stats.rainMetres).toBeGreaterThan(CONFIG.rainLength[0] - 5);
+    e.start(setup);
+    expect(e.raining).toBe(false);
   });
 });
