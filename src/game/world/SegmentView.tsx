@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { engine } from '../core/GameState';
 import { buildDecor, type Stand } from './SegmentDecor';
 import { roadMaterial, worldMaterials } from './materials';
 import { crowdMaterial, loadCrowd, mergeCrowd, type Bystander } from '../characters/crowd';
@@ -73,24 +74,41 @@ function StandView({ stand: d }: { stand: Stand }) {
   return <primitive object={model} position={[d.x, d.y, d.z]} rotation={[0, d.yaw, 0]} />;
 }
 
-/** Everybody on the sidewalks of the segment in one draw call. */
+/** Everybody on the sidewalks of the segment in one draw call: rough far away, detailed when the player gets there. */
 function Crowd({ people, shadows }: { people: Bystander[]; shadows: boolean }) {
-  const [geo, setGeo] = useState<THREE.BufferGeometry | null>(null);
+  const [geo, setGeo] = useState<[near: THREE.BufferGeometry, far: THREE.BufferGeometry] | null>(null);
+  const near = useRef<THREE.Mesh>(null);
+  const far = useRef<THREE.Mesh>(null);
+  useFrame(() => {
+    if (!geo || !near.current || !far.current) return;
+    const { center, radius } = geo[0].boundingSphere!;
+    const p = engine.viewPlayer;
+    const close = Math.hypot(center.x - p.x, center.z - p.z) - radius < (shadows ? 32 : 10);
+    near.current.visible = close;
+    far.current.visible = !close;
+  });
   useEffect(() => {
     let live = true;
-    let g: THREE.BufferGeometry | null = null;
-    loadCrowd().then(
-      (all) => {
-        if (live) setGeo((g = mergeCrowd(all, people)));
+    let g: [THREE.BufferGeometry, THREE.BufferGeometry] | null = null;
+    Promise.all([loadCrowd(), loadCrowd(true)]).then(
+      ([all, rough]) => {
+        if (live) setGeo((g = [mergeCrowd(all, people), mergeCrowd(rough, people)]));
       },
       () => {}, // empty sidewalks are fine if the file does not arrive
     );
     return () => {
       live = false;
-      g?.dispose();
+      g?.forEach((x) => x.dispose());
     };
   }, [people]);
-  return geo && <mesh geometry={geo} material={crowdMaterial()} castShadow={shadows} receiveShadow />;
+  return (
+    geo && (
+      <>
+        <mesh ref={near} visible={false} geometry={geo[0]} material={crowdMaterial()} castShadow={shadows} receiveShadow />
+        <mesh ref={far} geometry={geo[1]} material={crowdMaterial()} />
+      </>
+    )
+  );
 }
 
 function Water({ seg }: { seg: TrackSegment }) {
@@ -131,6 +149,7 @@ function SegmentObstacles({ seg, shadows }: { seg: TrackSegment; shadows: boolea
     const t = performance.now() / 1000;
     for (const it of items) {
       const { o, model } = it;
+      if (!o.cleared) model.visible = Math.hypot(model.position.x - engine.viewPlayer.x, model.position.z - engine.viewPlayer.z) < 170;
       if (o.s !== it.lastS) {
         it.lastS = o.s;
         // keep long vehicles straight: orient by the heading at their centre
