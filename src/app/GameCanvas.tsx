@@ -29,12 +29,15 @@ export function GameCanvas() {
       shadows={quality !== 'low' ? { type: THREE.PCFSoftShadowMap } : false}
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
       camera={{ fov: 62, near: 0.1, far: 1100, position: [0, 4, 8] }}
-      onCreated={({ gl }) => {
+      onCreated={({ gl, scene }) => {
+        if (import.meta.env.DEV) Object.assign(window, { __scene: scene });
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.05;
         const canvas = gl.domElement;
         canvas.addEventListener('webglcontextlost', (e) => {
           e.preventDefault();
+          // changing the quality throws the old canvas away on purpose
+          if (!canvas.isConnected) return;
           setWebglError('Se perdió el contexto gráfico (WebGL). Recargue la página o baje la calidad gráfica.');
           useGame.getState().pause();
         });
