@@ -461,8 +461,9 @@ function sidewalkProps(props: MeshBuilder, glow: MeshBuilder, graffiti: MeshBuil
       if (r < 0.35) {
         // lamp / utility post
         props.addLocal(seg, GEO.cyl, s, x, CURB + 3.2, [0.1, 6.4, 0.1], '#5b5f66');
-        props.addLocal(seg, GEO.box, s, x - sgn * 0.6, CURB + 6.3, [1.4, 0.08, 0.08], '#5b5f66', { yaw: Math.PI / 2 });
-        glow.addLocal(seg, GEO.box, s, x - sgn * 1.2, CURB + 6.2, [0.35, 0.12, 0.25], z === 'poblado' ? '#ffd28a' : '#fff1c1');
+        props.addLocal(seg, GEO.box, s, x - sgn * 0.6, CURB + 6.3, [1.4, 0.08, 0.08], '#5b5f66');
+        props.addLocal(seg, GEO.rbox, s, x - sgn * 1.35, CURB + 6.31, [0.62, 0.12, 0.26], '#43474d');
+        glow.addLocal(seg, GEO.box, s, x - sgn * 1.4, CURB + 6.245, [0.44, 0.03, 0.19], z === 'poblado' ? '#ffd28a' : '#fff1c1');
         if ((z === 'centro' || z === 'metrocable' || z === 'comuna13') && lastPost !== null && sgn === 1) {
           // the famous tangle of overhead cables
           const mid = (lastPost + s) / 2;
