@@ -70,18 +70,33 @@ export function mergeCrowd(all: THREE.BufferGeometry[], list: Bystander[]) {
   return g;
 }
 
+/** Mesh whose shape arrives later; copies made before that wait for it too. */
+class LateMesh extends THREE.Mesh {
+  waiting: Promise<THREE.BufferGeometry> | null = null;
+  copy(source: this, recursive?: boolean) {
+    super.copy(source, recursive);
+    if (source.waiting) this.wait(source.waiting);
+    return this;
+  }
+  wait(geometry: Promise<THREE.BufferGeometry>) {
+    this.waiting = geometry;
+    this.visible = false; // drawing it without normals would leave the shared material flat-shaded
+    geometry.then(
+      (g) => {
+        this.geometry = g;
+        this.visible = true;
+      },
+      () => {}, // the obstacle still works without its person
+    );
+    return this;
+  }
+}
+
 function appear(geometry: Promise<THREE.BufferGeometry>) {
-  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), crowdMaterial());
+  const mesh = new LateMesh(new THREE.BufferGeometry(), crowdMaterial());
   mesh.castShadow = true;
-  mesh.visible = false; // drawing it without normals would leave the shared material flat-shaded
-  geometry.then(
-    (g) => {
-      mesh.geometry = g;
-      mesh.visible = true;
-    },
-    () => {}, // the obstacle still works without its person
-  );
-  return mesh;
+  mesh.userData.late = true;
+  return mesh.wait(geometry);
 }
 
 /** A single person for obstacles and stalls; appears as soon as the file is ready. */
